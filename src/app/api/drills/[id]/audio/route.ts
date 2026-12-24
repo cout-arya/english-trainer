@@ -1,0 +1,27 @@
+import { findDrill } from "@/lib/drills";
+import { fail, failFrom, refuse } from "@/lib/speech/api";
+import { speak } from "@/lib/speech/azure";
+
+/** Returns a model voice saying the drill in the URL. */
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const refused = refuse(request);
+  if (refused) return refused;
+
+  const drill = findDrill((await params).id);
+  if (!drill) return fail(404, "unknown_drill", "This phrase is not in the app.");
+
+  try {
+    return new Response(await speak(drill.text), {
+      headers: {
+        "content-type": "audio/mpeg",
+        // Saves the free allowance: the browser asks once a month per phrase.
+        "cache-control": "private, max-age=2592000",
+      },
+    });
+  } catch (error) {
+    return failFrom(error);
+  }
+}
