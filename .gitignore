@@ -20,6 +20,9 @@
 # production
 /build
 
+# database client, made by "prisma generate"
+/src/generated/
+
 # misc
 .DS_Store
 *.pem

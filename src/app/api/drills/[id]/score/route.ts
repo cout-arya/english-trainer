@@ -1,7 +1,8 @@
 import { findDrill } from "@/lib/drills";
-import { fail, failFrom, refuse } from "@/lib/speech/api";
+import { learnerDay, saveResult } from "@/lib/progress";
+import { allow, fail, failFrom } from "@/lib/speech/api";
 import { assess } from "@/lib/speech/azure";
-import { readDrillScores, readSoundScore } from "@/lib/speech/classify";
+import { classify, readDrillScores, readSoundScore } from "@/lib/speech/classify";
 import { isAppWav } from "@/lib/speech/wav";
 import { findWord } from "@/lib/words";
 
@@ -10,14 +11,16 @@ const MAX_BYTES = 300_000;
 
 /**
  * Scores one recording (WAV body) against the word or drill in the URL.
- * A word returns one `score`. A drill returns `scores`, one list per word.
+ * A word returns one `score`. A drill returns `scores`, one list per word. For a
+ * signed-in learner it also saves the result and returns their `progress`, which
+ * is `null` if saving failed.
  */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const refused = refuse(request);
-  if (refused) return refused;
+  const allowed = await allow(request);
+  if (allowed.refused) return allowed.refused;
 
   const { id } = await params;
   const word = findWord(id);
@@ -41,7 +44,16 @@ export async function POST(
     if (word) {
       return Response.json({ score: readSoundScore(await assess(wav, word.text), word) });
     }
-    return Response.json({ scores: readDrillScores(await assess(wav, drill!.text), drill!) });
+    const scores = readDrillScores(await assess(wav, drill!.text), drill!);
+    if (!allowed.user) return Response.json({ scores });
+
+    const sounds = scores.flat().map((score) => classify(score));
+    const day = learnerDay(new URL(request.url).searchParams.get("day"));
+    const progress = await saveResult(allowed.user.id, id, sounds, day).catch((error) => {
+      console.error("Saving a result failed:", error);
+      return null;
+    });
+    return Response.json({ scores, progress });
   } catch (error) {
     return failFrom(error);
   }

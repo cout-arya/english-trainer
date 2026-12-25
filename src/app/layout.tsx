@@ -6,10 +6,10 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Sound trainer | Interview English coach",
+    default: "Interview English coach",
     template: "%s | Interview English coach",
   },
-  description: "Practise a clear S and SH in phrases for job interviews.",
+  description: "Daily speaking practice for job interviews, with a clear S and SH.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

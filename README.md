@@ -1,12 +1,13 @@
 # Interview English coach
 
-A website for practising spoken English for job interviews. This version has
-two parts of the build plan:
+A website for practising spoken English for job interviews.
 
-- **Sound trainer** (http://localhost:3000): daily S and SH practice in phrases
-  and interview sentences.
-- **Sound test** (http://localhost:3000/sound-test): stage 0, which checks
-  whether speech scoring can tell S from SH in your voice.
+- **Sound trainer** (`/sounds`): daily S and SH practice in phrases and
+  interview sentences.
+- **Sound test** (`/sound-test`): checks whether speech scoring can tell S from
+  SH in your voice.
+- **Accounts**: Google sign-in for approved emails, with progress shared between
+  your laptop and phone. Until this is set up, progress stays in the browser.
 
 ## Start the app
 
@@ -32,6 +33,39 @@ The trainer needs Azure. In the sound test, you can record all 30 words first.
 
 Never share the key, paste it into a chat or upload `.env.local` to GitHub.
 Git already ignores that file.
+
+## Set up accounts
+
+Accounts switch on when all five settings in `.env.local` are filled in. If a
+setting is missing from your file, copy its line from `.env.example`.
+
+**1. Database**
+
+1. Create a free project at https://neon.com
+2. Open **Connect** and copy the connection string.
+3. Paste it after `DATABASE_URL=`
+4. Run `npm run db:setup` to create the tables.
+
+**2. Google sign-in**
+
+1. Open https://console.cloud.google.com and create a project.
+2. Open **Google Auth Platform** and fill in the app name and your email. Choose
+   **External** users, then add your own email as a test user.
+3. Open **Clients**, create a client and choose **Web application**.
+4. Under **Authorised redirect URIs**, add
+   `http://localhost:3000/api/auth/callback/google`
+5. Copy the client ID and client secret into `GOOGLE_CLIENT_ID=` and
+   `GOOGLE_CLIENT_SECRET=`
+
+**3. The last two settings**
+
+1. `BETTER_AUTH_SECRET=` needs long random text. This command makes one:
+   `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+2. `ALLOWED_EMAILS=` lists the Google emails that may sign in, with commas
+   between them.
+
+Restart the app and open http://localhost:3000/sign-in. Progress already saved in
+that browser is copied to your account the first time you open the trainer.
 
 ## Practise every day
 
@@ -59,7 +93,10 @@ Azure passes when it is correct at least 85% of the time and marks no more than
 
 - Sound test recordings stay in this browser. Trainer recordings are kept only
   until the next phrase.
-- Trainer progress is saved in this browser. Clearing browser data deletes it.
+- Without an account, trainer progress is saved in this browser only.
+- With an account, the database holds your name, email, sign-in records and
+  progress. Google's access keys are not stored.
+- **Settings > Delete my account** removes all of it.
 - When Azure is connected, each recording is sent to Azure for scoring. The app
   does not save it on the server.
 - The downloaded file has scores only.
@@ -68,8 +105,9 @@ Azure passes when it is correct at least 85% of the time and marks no more than
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Tests the scoring rules, hiss measurement and WAV files |
-| `npm run test:browser` | Runs the full journey in Chrome with a recorded voice |
+| `npm test` | Tests scoring, reviews, sign-in and saved progress |
+| `npm run test:browser` | Runs the app in Chrome, with and without accounts |
+| `npm run db:setup` | Creates or updates the database tables |
 | `npm run typecheck` | Checks types |
 | `npm run lint` | Checks code style |
 
@@ -86,8 +124,13 @@ Azure passes when it is correct at least 85% of the time and marks no more than
 | `src/app/api/drills/[id]/audio` | Model voice |
 | `src/components/sound-trainer` | The trainer page |
 | `src/components/sound-test` | The test page |
+| `src/lib/accounts` | Settings, Google sign-in and the current user |
+| `src/lib/progress.ts` | Reads and saves progress in the database |
+| `prisma/schema.prisma` | The database tables |
+| `src/app/(site)`, `src/app/(practice)` | Public pages, and pages that need sign-in |
 
-`npm test` needs Node 22 or newer.
+The tests need Node 22 or newer. They use their own temporary Postgres and never
+touch your database.
 
-Both Azure routes are switched off on Vercel until sign-in is added, so nobody
-else can use your Azure allowance.
+The Azure routes need sign-in once accounts are on. Online, they stay off until
+then, so nobody else can use your Azure allowance.

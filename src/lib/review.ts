@@ -123,3 +123,20 @@ export function mixUpRate({ clear, swapped }: DayTotals): number | null {
   const total = clear + swapped;
   return total ? swapped / total : null;
 }
+
+/**
+ * Joins progress from a browser into an account. The most recent record of each
+ * drill wins, and the fuller record of each day. Merging twice changes nothing.
+ */
+export function mergeProgress(saved: Progress, added: Progress): Progress {
+  const drills = { ...saved.drills };
+  for (const [id, drill] of Object.entries(added.drills)) {
+    if (!drills[id] || drill.lastDay > drills[id].lastDay) drills[id] = drill;
+  }
+  const days = { ...saved.days };
+  const size = (totals: DayTotals) => totals.clear + totals.swapped;
+  for (const [day, totals] of Object.entries(added.days)) {
+    if (!days[day] || size(totals) > size(days[day])) days[day] = totals;
+  }
+  return { drills, days };
+}

@@ -2,18 +2,27 @@
   "name": "interview-english-coach",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
     "test:browser": "playwright test",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "prisma generate && next typegen && tsc --noEmit",
+    "db:setup": "prisma migrate deploy",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@better-auth/prisma-adapter": "^1.7.32",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "better-auth": "^1.7.32",
     "idb-keyval": "^6.3.0",
     "microsoft-cognitiveservices-speech-sdk": "^1.53.0",
     "next": "16.5.3",
@@ -23,6 +32,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-socket": "^0.3.5",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
@@ -30,6 +41,8 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "pg": "^8.23.1",
+    "prisma": "^7.10.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"

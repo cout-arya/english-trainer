@@ -4,7 +4,8 @@ import { defineConfig } from "@playwright/test";
 /** Uses the installed Google Chrome with a recorded voice as the microphone. */
 export default defineConfig({
   testDir: "e2e",
-  workers: 1,
+  fullyParallel: true,
+  workers: 3,
   use: {
     baseURL: "http://localhost:3100",
     channel: "chrome",
@@ -18,10 +19,8 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: "npm run build && npx next start -p 3100",
-    url: "http://localhost:3100",
+    command: `"${process.execPath}" e2e/serve.mjs`,
+    url: "http://localhost:3101",
     timeout: 180_000,
-    // Placeholder values. The tests answer scoring requests themselves.
-    env: { AZURE_SPEECH_KEY: "test", AZURE_SPEECH_REGION: "test" },
   },
 });

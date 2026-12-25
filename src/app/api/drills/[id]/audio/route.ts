@@ -1,5 +1,5 @@
 import { findDrill } from "@/lib/drills";
-import { fail, failFrom, refuse } from "@/lib/speech/api";
+import { allow, fail, failFrom } from "@/lib/speech/api";
 import { speak } from "@/lib/speech/azure";
 
 /** Returns a model voice saying the drill in the URL. */
@@ -7,7 +7,7 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const refused = refuse(request);
+  const { refused } = await allow(request);
   if (refused) return refused;
 
   const drill = findDrill((await params).id);

@@ -10,7 +10,7 @@ const SCORES = {
 
 /** Gives the first sound in the phrase this outcome. All others are clear. */
 async function fakeAzure(page: Page, outcome: () => Outcome) {
-  await page.route("**/api/drills/*/score", async (route) => {
+  await page.route("**/api/drills/*/score*", async (route) => {
     const drill = findDrill(route.request().url().split("/").at(-2)!)!;
     let first = true;
     const scores = drill.words.map((word) =>
@@ -37,7 +37,7 @@ test("a missed phrase returns the next day, even after a clear retry", async ({ 
   await page.clock.install({ time: new Date(2026, 11, 31, 10) });
   let outcome: Outcome = "swapped";
   await fakeAzure(page, () => outcome);
-  await page.goto("/");
+  await page.goto("/sounds");
   await expect(page.getByTestId("drill")).toHaveText("a system shutdown");
   await expect(page.getByText("1 of 8 today")).toBeVisible();
 
@@ -65,7 +65,7 @@ test("a missed phrase returns the next day, even after a clear retry", async ({ 
 
 test("an unsure result is not counted as a mistake", async ({ page }) => {
   await fakeAzure(page, () => "unsure");
-  await page.goto("/");
+  await page.goto("/sounds");
   await record(page);
   await expect(page.getByTestId("feedback")).toContainText("not sure about system");
   await expect(page.getByTestId("feedback")).toContainText("not counted as a mistake");
@@ -73,13 +73,13 @@ test("an unsure result is not counted as a mistake", async ({ page }) => {
 });
 
 test("a scoring failure keeps the recording and can be retried", async ({ page }) => {
-  await page.route("**/api/drills/*/score", (route) =>
+  await page.route("**/api/drills/*/score*", (route) =>
     route.fulfill({ status: 429, json: { code: "limit", message: "The Azure limit was reached." } }),
   );
-  await page.goto("/");
+  await page.goto("/sounds");
   await record(page);
   await expect(page.getByText("The Azure limit was reached.")).toBeVisible();
-  await page.unroute("**/api/drills/*/score");
+  await page.unroute("**/api/drills/*/score*");
   await fakeAzure(page, () => "clear");
   await button(page, "Score it again").click();
   await expect(page.getByTestId("feedback")).toContainText("Every S and SH was clear");
@@ -89,7 +89,7 @@ test("a scoring failure keeps the recording and can be retried", async ({ page }
 test("finishes the day with a summary, then offers more", async ({ page }) => {
   let outcome: Outcome = "swapped";
   await fakeAzure(page, () => outcome);
-  await page.goto("/");
+  await page.goto("/sounds");
   await record(page);
   await expect(page.getByTestId("feedback")).toBeVisible();
   await button(page, "Next").click();
@@ -113,7 +113,7 @@ test("finishes the day with a summary, then offers more", async ({ page }) => {
 test("fits a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await fakeAzure(page, () => "swapped");
-  await page.goto("/");
+  await page.goto("/sounds");
   await record(page);
   await expect(page.getByTestId("feedback")).toBeVisible();
   const overflow = await page.evaluate(

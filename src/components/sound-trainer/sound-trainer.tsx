@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { addBrowserProgress } from "@/app/actions";
 import { DRILL_MS, DRILLS, findDrill } from "@/lib/drills";
 import {
   doneToday,
@@ -17,7 +18,7 @@ import { HINTS, LETTERS } from "@/lib/words";
 import { closeMicrophone, openMicrophone, recordClip, RecorderError } from "../recorder";
 import { DrillText } from "./drill-text";
 import { Feedback } from "./feedback";
-import { changeProgress, loadProgress } from "./store";
+import { changeProgress, clearBrowserProgress, loadProgress } from "./store";
 import { Summary } from "./summary";
 
 type Session = { ids: string[]; at: number; reviews: string[]; today: Day };
@@ -42,7 +43,24 @@ async function check(request: Promise<Response>): Promise<Response> {
   throw new Error(message);
 }
 
-export function SoundTrainer({ azureConnected }: { azureConnected: boolean }) {
+/** Moves progress made before signing in to the account. */
+async function moveToAccount(saved: Progress): Promise<{ progress: Progress; failed: boolean }> {
+  const local = await loadProgress().catch(() => null);
+  if (!local || !Object.keys(local.drills).length) return { progress: saved, failed: false };
+  const joined = await addBrowserProgress(local).catch(() => null);
+  if (!joined) return { progress: saved, failed: true };
+  await clearBrowserProgress().catch(() => {});
+  return { progress: joined, failed: false };
+}
+
+export function SoundTrainer({
+  azureConnected,
+  saved,
+}: {
+  azureConnected: boolean;
+  /** Progress from the account, or `null` to keep progress in this browser. */
+  saved: Progress | null;
+}) {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [phase, setPhase] = useState<Phase>("ready");
@@ -55,25 +73,34 @@ export function SoundTrainer({ azureConnected }: { azureConnected: boolean }) {
   const stopRecording = useRef<AbortController | null>(null);
   /** Changes with each drill, so a late voice clip is not played over the next one. */
   const turn = useRef(0);
+  /** Next.js hides this page on navigation and runs the effect again on return. */
+  const opened = useRef(false);
 
   useEffect(() => {
     let active = true;
-    loadProgress().then(
-      (saved) => {
-        if (!active) return;
-        setProgress(saved);
-        setSession(newSession(saved, SESSION_SIZE - doneToday(saved, toDay(new Date()))));
-      },
-      () => {
+    async function open() {
+      const { progress, failed } = saved
+        ? await moveToAccount(saved)
+        : { progress: await loadProgress(), failed: false };
+      if (!active) return;
+      opened.current = true;
+      setProgress(progress);
+      setSession(newSession(progress, SESSION_SIZE - doneToday(progress, toDay(new Date()))));
+      if (failed) {
+        setError("Practice saved in this browser is not in your account yet. Reload the page to try again.");
+      }
+    }
+    if (!opened.current) {
+      open().catch(() => {
         if (active) setError("Your saved progress could not be opened. Private browsing may block it.");
-      },
-    );
+      });
+    }
     return () => {
       active = false;
       player.current?.pause();
       closeMicrophone();
     };
-  }, []);
+  }, [saved]);
 
   const play = useCallback((audio: Blob) => {
     player.current?.pause();
@@ -122,17 +149,25 @@ export function SoundTrainer({ azureConnected }: { azureConnected: boolean }) {
     setError(null);
     try {
       const response = await check(
-        fetch(`/api/drills/${id}/score`, {
+        fetch(`/api/drills/${id}/score?day=${toDay(new Date())}`, {
           method: "POST",
           headers: { "content-type": "audio/wav" },
           body: wav,
         }),
       );
-      const { scores } = (await response.json()) as { scores: SoundScore[][] };
+      const { scores, progress: updated } = (await response.json()) as {
+        scores: SoundScore[][];
+        progress?: Progress | null;
+      };
       const heard = scores.map((word) => word.map((s) => classify(s)));
       const sounds = heard.flat();
       setResults(heard);
       setPhase("result");
+      if (saved) {
+        if (updated) setProgress(updated);
+        else setError("This result was not saved to your account. Record again to save it.");
+        return;
+      }
       try {
         setProgress(
           await changeProgress((saved) =>

@@ -1,0 +1,2 @@
+# Prisma compares these files byte by byte, so Windows must not change them.
+prisma/migrations/** text eol=lf
