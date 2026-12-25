@@ -115,7 +115,7 @@ export async function recordClip(maxMs = WORD_MS, stop?: AbortSignal) {
 
   return {
     wav: encodeWav(resampled.getChannelData(0)),
-    // Measured before resampling, because S reaches above 8 kHz.
-    hissHz: measureHiss(samples, audio.sampleRate),
+    /** Uses the full recording, because S reaches above 8 kHz. Slow for long clips. */
+    hissHz: () => measureHiss(samples, audio.sampleRate),
   };
 }

@@ -16,6 +16,7 @@ import {
 import { classify, overallResult, type SoundResult, type SoundScore } from "@/lib/speech/classify";
 import { HINTS, LETTERS } from "@/lib/words";
 import { closeMicrophone, openMicrophone, recordClip, RecorderError } from "../recorder";
+import { check } from "../request";
 import { DrillText } from "./drill-text";
 import { Feedback } from "./feedback";
 import { changeProgress, clearBrowserProgress, loadProgress } from "./store";
@@ -28,19 +29,6 @@ function newSession(progress: Progress, size: number): Session {
   const today = toDay(new Date());
   const ids = size > 0 ? pickSession(DRILLS, progress, today, size) : [];
   return { ids, at: 0, today, reviews: ids.filter((id) => isDue(progress, id, today)) };
-}
-
-/** Turns a failed response or a lost connection into a message to show. */
-async function check(request: Promise<Response>): Promise<Response> {
-  let message = "The app's server did not answer. Check that it is still running, then try again.";
-  try {
-    const response = await request;
-    if (response.ok) return response;
-    message = ((await response.json()) as { message?: string }).message ?? message;
-  } catch {
-    // Keep the message above.
-  }
-  throw new Error(message);
 }
 
 /** Moves progress made before signing in to the account. */

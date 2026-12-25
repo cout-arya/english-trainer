@@ -28,7 +28,7 @@ export default function SignIn({ searchParams }: PageProps<"/sign-in">) {
 
 async function Form({ searchParams }: Pick<PageProps<"/sign-in">, "searchParams">) {
   const { error } = await searchParams;
-  if (await getUser()) redirect("/sounds");
+  if (await getUser()) redirect("/start");
 
   if (!accountsReady()) {
     return (

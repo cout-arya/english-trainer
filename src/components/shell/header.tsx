@@ -14,7 +14,9 @@ export function Header({ practice = false }: { practice?: boolean }) {
         {practice && (
           <>
             <NavLink href="/sounds">Sound trainer</NavLink>
-            <NavLink href="/sound-test">Sound test</NavLink>
+            <NavLink href="/questions">Questions</NavLink>
+            <NavLink href="/baseline">Baseline</NavLink>
+            <NavLink href="/profile">Profile</NavLink>
             <NavLink href="/settings">Settings</NavLink>
           </>
         )}

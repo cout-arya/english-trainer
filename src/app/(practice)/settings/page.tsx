@@ -15,6 +15,14 @@ export default function Page() {
       <Suspense fallback={<p className="mt-6 text-lg">Opening your settings.</p>}>
         <Account />
       </Suspense>
+      <section aria-labelledby="voice" className="mt-12 max-w-[60ch] border-t border-line pt-8">
+        <h2 id="voice" className="font-display text-2xl font-semibold">Sound test</h2>
+        <p className="mt-3 text-lg">
+          Checks whether the scoring can tell your S from your SH. Take it again if
+          you change your microphone.
+        </p>
+        <Link href="/sound-test" className="btn-quiet mt-4 inline-flex items-center">Open the sound test</Link>
+      </section>
     </main>
   );
 }
@@ -48,8 +56,8 @@ async function Account() {
       <section aria-labelledby="delete" className="mt-12 max-w-[60ch] border-t border-line pt-8">
         <h2 id="delete" className="font-display text-2xl font-semibold">Delete my account</h2>
         <p className="mt-3 text-lg">
-          Removes your account, all your progress, and the recordings in this
-          browser. You can&rsquo;t undo this.
+          Removes your account, profile, questions and progress, and the
+          recordings in this browser. You can&rsquo;t undo this.
         </p>
         <DeleteAccount />
       </section>

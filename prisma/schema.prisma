@@ -18,10 +18,14 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @default(now()) @updatedAt
 
-  sessions Session[]
-  accounts Account[]
-  drills   DrillProgress[]
-  days     PracticeDay[]
+  sessions  Session[]
+  accounts  Account[]
+  drills    DrillProgress[]
+  days      PracticeDay[]
+  profile   Profile?
+  questions Question[]
+  baselines Baseline[]
+  attempts  Attempt[]
 
   @@map("user")
 }
@@ -103,4 +107,79 @@ model PracticeDay {
 
   @@id([userId, day])
   @@map("practice_day")
+}
+
+/// The learner's goal and the texts their questions are made from. Contact
+/// details are removed from the resume before it is saved.
+model Profile {
+  userId         String   @id
+  targetRole     String
+  interviewDate  String?
+  dailyMinutes   Int
+  resumeText     String   @default("")
+  jobDescription String   @default("")
+  fillerWords    String[]
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profile")
+}
+
+/// Questions made for one learner. Starter questions live in the code.
+model Question {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String // hr, behavioural, project or technical
+  text      String
+  source    String // resume, job or own
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("question")
+}
+
+/// One starting test. Later results are compared with the first finished one.
+model Baseline {
+  id         String    @id @default(cuid())
+  userId     String
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  /// Results for each phrase: { "phrase id": ["clear", "swapped"] }
+  sounds     Json      @default("{}")
+  /// Days practised in the 7 days up to the end of the test.
+  activeDays Int?
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attempts Attempt[]
+
+  @@index([userId])
+  @@map("baseline")
+}
+
+/// One spoken answer or passage, as a transcript and numbers. Never audio.
+model Attempt {
+  id         String   @id @default(cuid())
+  userId     String
+  baselineId String?
+  step       String?
+  prompt     String
+  transcript String
+  speechMs   Int
+  words      Int
+  longPauses Int
+  fillers    Int
+  repeats    Int
+  /// Whether the answer covered its question. Empty for a passage.
+  covered    Boolean?
+  createdAt  DateTime @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  baseline Baseline? @relation(fields: [baselineId], references: [id], onDelete: Cascade)
+
+  @@unique([baselineId, step])
+  @@index([userId])
+  @@map("attempt")
 }

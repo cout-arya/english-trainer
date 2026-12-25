@@ -1,15 +1,7 @@
 import "server-only";
 import * as sdk from "microsoft-cognitiveservices-speech-sdk";
+import { ServiceError } from "@/lib/service-error";
 import type { AzureResult } from "./classify";
-
-export class ScoringError extends Error {
-  constructor(
-    readonly code: "not_connected" | "bad_key" | "limit" | "unavailable",
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 export function azureConnected(): boolean {
   return Boolean(
@@ -25,7 +17,7 @@ const PAUSE_MS = 1500;
 
 function speechConfig(): sdk.SpeechConfig {
   if (!azureConnected()) {
-    throw new ScoringError(
+    throw new ServiceError(
       "not_connected",
       "Azure Speech is not connected. Add the key and region to .env.local, then restart the app.",
     );
@@ -52,10 +44,10 @@ async function withTimeout<T>(work: Promise<T>): Promise<T> {
   }
 }
 
-function toScoringError(error: unknown): ScoringError {
-  if (error instanceof ScoringError) return error;
+function toServiceError(error: unknown): ServiceError {
+  if (error instanceof ServiceError) return error;
   console.error("Azure request failed:", error);
-  return new ScoringError(
+  return new ServiceError(
     "unavailable",
     "Azure Speech did not answer. Check your internet connection and try again.",
   );
@@ -103,7 +95,7 @@ export async function assess(wav: ArrayBuffer, text: string): Promise<AzureResul
     );
     return JSON.parse(json) as AzureResult;
   } catch (error) {
-    throw toScoringError(error);
+    throw toServiceError(error);
   } finally {
     recognizer.close();
   }
@@ -130,28 +122,28 @@ export async function speak(text: string): Promise<ArrayBuffer> {
     }
     return result.audioData;
   } catch (error) {
-    throw toScoringError(error);
+    throw toServiceError(error);
   } finally {
     synthesizer.close();
   }
 }
 
-function fromCancellation(details: sdk.CancellationDetails): ScoringError {
+function fromCancellation(details: sdk.CancellationDetails): ServiceError {
   console.error("Azure cancelled the request:", details.errorDetails);
   switch (details.ErrorCode) {
     case sdk.CancellationErrorCode.AuthenticationFailure:
     case sdk.CancellationErrorCode.Forbidden:
-      return new ScoringError(
+      return new ServiceError(
         "bad_key",
         "Azure refused the key. Check that the key and region in .env.local belong to the same Speech resource.",
       );
     case sdk.CancellationErrorCode.TooManyRequests:
-      return new ScoringError(
+      return new ServiceError(
         "limit",
         "The Azure limit was reached. Wait a minute and try again.",
       );
     default:
-      return new ScoringError(
+      return new ServiceError(
         "unavailable",
         "Azure could not be reached. Check the key, the region and your internet connection.",
       );

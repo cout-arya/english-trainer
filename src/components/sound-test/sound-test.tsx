@@ -120,7 +120,7 @@ export function SoundTest({ azureConnected }: { azureConnected: boolean }) {
       setAnalyser(mic.analyser);
       setPhase("recording");
       const { wav, hissHz } = await recordClip();
-      await store(currentId, { wav, hissHz, heard: null, scores: {} });
+      await store(currentId, { wav, hissHz: hissHz(), heard: null, scores: {} });
       setPhase("choosing");
       play(wav);
     } catch (error) {

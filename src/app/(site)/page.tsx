@@ -29,7 +29,7 @@ export default function Home() {
           Daily speaking practice for job interviews. It trains a clear S and SH
           in the words you will really use, and keeps your Indian accent.
         </p>
-        <Link href="/sounds" className="btn mt-9 inline-flex items-center bg-ink">
+        <Link href="/start" className="btn mt-9 inline-flex items-center bg-ink">
           Start practising
         </Link>
       </section>

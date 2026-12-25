@@ -1,7 +1,7 @@
 import "server-only";
 import { accountsReady } from "@/lib/accounts/settings";
 import { getUser, type User } from "@/lib/accounts/user";
-import { ScoringError } from "./azure";
+import { ServiceError } from "@/lib/service-error";
 
 const STATUS = {
   not_connected: 503,
@@ -14,7 +14,7 @@ export const fail = (status: number, code: string, message: string) =>
   Response.json({ code, message }, { status });
 
 /**
- * Decides whether this request may use the Azure allowance. Returns the person
+ * Decides whether this request may use the speech allowance. Returns the person
  * asking, or a refusal. `user` is `null` while accounts are switched off.
  */
 export async function allow(
@@ -38,9 +38,9 @@ export async function allow(
   return { user: null };
 }
 
-/** Turns a known Azure problem into a response, and passes on anything else. */
+/** Turns a known service problem into a response, and passes on anything else. */
 export function failFrom(error: unknown): Response {
-  if (error instanceof ScoringError) {
+  if (error instanceof ServiceError) {
     return fail(STATUS[error.code], error.code, error.message);
   }
   throw error;

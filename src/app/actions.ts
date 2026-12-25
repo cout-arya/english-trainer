@@ -12,7 +12,7 @@ import type { Progress } from "@/lib/review";
 export async function signInWithGoogle() {
   if (!accountsReady()) redirect("/sign-in");
   const { url } = await getAuth().api.signInSocial({
-    body: { provider: "google", callbackURL: "/sounds", errorCallbackURL: "/sign-in" },
+    body: { provider: "google", callbackURL: "/start", errorCallbackURL: "/sign-in" },
     headers: await headers(),
   });
   redirect(url ?? "/sign-in?error=no_address");

@@ -6,6 +6,11 @@ A website for practising spoken English for job interviews.
   interview sentences.
 - **Sound test** (`/sound-test`): checks whether speech scoring can tell S from
   SH in your voice.
+- **Baseline test** (`/baseline`): 6 phrases, a passage and 2 interview answers
+  give five starting numbers to improve on.
+- **Questions** (`/questions`): 60 starter questions, plus questions written from
+  your resume and target job.
+- **Profile** (`/profile`, `/welcome`): your goal, resume and job description.
 - **Accounts**: Google sign-in for approved emails, with progress shared between
   your laptop and phone. Until this is set up, progress stays in the browser.
 
@@ -67,6 +72,16 @@ setting is missing from your file, copy its line from `.env.example`.
 Restart the app and open http://localhost:3000/sign-in. Progress already saved in
 that browser is copied to your account the first time you open the trainer.
 
+## Connect Gemini and Deepgram
+
+The baseline test and resume questions need an account and these two free keys in
+`.env.local`:
+
+1. `GEMINI_API_KEY=` from https://aistudio.google.com/apikey
+2. `DEEPGRAM_API_KEY=` from https://console.deepgram.com
+
+After an update that changes the database, run `npm run db:setup` again.
+
 ## Practise every day
 
 1. Press **Hear it** for a model voice, if you want one.
@@ -96,6 +111,12 @@ Azure passes when it is correct at least 85% of the time and marks no more than
 - Without an account, trainer progress is saved in this browser only.
 - With an account, the database holds your name, email, sign-in records and
   progress. Google's access keys are not stored.
+- Your resume is saved without your name, email, phone, links and address, as far
+  as the app can find them. Check the saved text.
+- The saved resume and your answer transcripts are sent to Google Gemini. On its
+  free plan, Google may use them to improve its products.
+- Interview answers are sent to Deepgram, with its training option switched off.
+  The recordings stay in your browser.
 - **Settings > Delete my account** removes all of it.
 - When Azure is connected, each recording is sent to Azure for scoring. The app
   does not save it on the server.
@@ -125,12 +146,16 @@ Azure passes when it is correct at least 85% of the time and marks no more than
 | `src/components/sound-trainer` | The trainer page |
 | `src/components/sound-test` | The test page |
 | `src/lib/accounts` | Settings, Google sign-in and the current user |
+| `src/lib/speech/metrics.ts` | Counts pace, pauses, fillers and repeats |
+| `src/lib/baseline.ts`, `src/lib/baseline-store.ts` | Baseline steps, measures and saving |
+| `src/lib/ai` | Gemini requests, with every reply checked |
+| `src/lib/contacts.ts` | Removes contact details from a resume |
 | `src/lib/progress.ts` | Reads and saves progress in the database |
 | `prisma/schema.prisma` | The database tables |
 | `src/app/(site)`, `src/app/(practice)` | Public pages, and pages that need sign-in |
 
-The tests need Node 22 or newer. They use their own temporary Postgres and never
-touch your database.
+The tests need Node 22 or newer. They use their own temporary Postgres and
+stand-ins for the outside services, so they never touch your data.
 
 The Azure routes need sign-in once accounts are on. Online, they stay off until
 then, so nobody else can use your Azure allowance.

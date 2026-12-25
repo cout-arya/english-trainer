@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { deleteAccount } from "@/app/actions";
+import { deleteAnswers } from "../baseline/answer-store";
 import { deleteRecordings } from "../sound-test/store";
 import { clearBrowserProgress } from "../sound-trainer/store";
 
@@ -36,7 +37,7 @@ export function DeleteAccount() {
           onClick={() =>
             start(async () => {
               // Browser data goes first, because the account step leaves this page.
-              await Promise.allSettled([deleteRecordings(), clearBrowserProgress()]);
+              await Promise.allSettled([deleteRecordings(), deleteAnswers(), clearBrowserProgress()]);
               await deleteAccount();
             })
           }
