@@ -60,12 +60,35 @@ export function closeMicrophone() {
 }
 
 /**
- * Records for up to `maxMs` and returns the clip ready for scoring. Aborting
- * `stop` ends the recording early and keeps what was said.
+ * Records for up to `maxMs` and returns the clip ready for scoring sounds.
+ * Aborting `stop` ends the recording early and keeps what was said.
  */
 export async function recordClip(maxMs = WORD_MS, stop?: AbortSignal) {
+  const { audio, samples } = await record(maxMs, stop, 128_000);
+  const offline = new OfflineAudioContext(1, Math.ceil(audio.duration * WAV_RATE), WAV_RATE);
+  const source = offline.createBufferSource();
+  source.buffer = audio;
+  source.connect(offline.destination);
+  source.start();
+  const resampled = await offline.startRendering();
+  return {
+    wav: encodeWav(resampled.getChannelData(0)),
+    /** Uses the full recording, because S reaches above 8 kHz. Slow for long clips. */
+    hissHz: () => measureHiss(samples, audio.sampleRate),
+  };
+}
+
+/**
+ * Records speech for a transcript. The file is about ten times smaller than a
+ * WAV, so it uploads quickly, and the words come out the same.
+ */
+export async function recordSpeech(maxMs: number, stop?: AbortSignal): Promise<Blob> {
+  return (await record(maxMs, stop, 32_000)).file;
+}
+
+async function record(maxMs: number, stop: AbortSignal | undefined, audioBitsPerSecond: number) {
   const { stream, context } = await openMicrophone();
-  const recorder = new MediaRecorder(stream, { audioBitsPerSecond: 128_000 });
+  const recorder = new MediaRecorder(stream, { audioBitsPerSecond });
   const chunks: Blob[] = [];
   const done = new Promise<void>((resolve, reject) => {
     recorder.ondataavailable = (event) => chunks.push(event.data);
@@ -86,10 +109,10 @@ export async function recordClip(maxMs = WORD_MS, stop?: AbortSignal) {
     clearTimeout(timer);
   }
 
-  const encoded = await new Blob(chunks, { type: recorder.mimeType }).arrayBuffer();
+  const file = new Blob(chunks, { type: recorder.mimeType });
   let audio: AudioBuffer;
   try {
-    audio = await context.decodeAudioData(encoded);
+    audio = await context.decodeAudioData(await file.arrayBuffer());
   } catch {
     throw new RecorderError("The recording was empty. Try again.");
   }
@@ -102,20 +125,5 @@ export async function recordClip(maxMs = WORD_MS, stop?: AbortSignal) {
     );
   }
 
-  const offline = new OfflineAudioContext(
-    1,
-    Math.ceil(audio.duration * WAV_RATE),
-    WAV_RATE,
-  );
-  const source = offline.createBufferSource();
-  source.buffer = audio;
-  source.connect(offline.destination);
-  source.start();
-  const resampled = await offline.startRendering();
-
-  return {
-    wav: encodeWav(resampled.getChannelData(0)),
-    /** Uses the full recording, because S reaches above 8 kHz. Slow for long clips. */
-    hissHz: () => measureHiss(samples, audio.sampleRate),
-  };
+  return { file, audio, samples };
 }

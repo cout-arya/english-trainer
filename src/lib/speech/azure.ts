@@ -101,33 +101,6 @@ export async function assess(wav: ArrayBuffer, text: string): Promise<AzureResul
   }
 }
 
-/** Says `text` slowly in a clear Indian English voice. Returns an MP3. */
-export async function speak(text: string): Promise<ArrayBuffer> {
-  const speech = speechConfig();
-  // S reaches above 8 kHz, so a 16 kHz voice would dull it.
-  speech.speechSynthesisOutputFormat =
-    sdk.SpeechSynthesisOutputFormat.Audio24Khz96KBitRateMonoMp3;
-  const synthesizer = new sdk.SpeechSynthesizer(speech, null);
-  const ssml =
-    '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-IN">' +
-    `<voice name="en-IN-NeerjaNeural"><prosody rate="-15%">${text}</prosody></voice></speak>`;
-  try {
-    const result = await withTimeout(
-      new Promise<sdk.SpeechSynthesisResult>((resolve, reject) =>
-        synthesizer.speakSsmlAsync(ssml, resolve, reject),
-      ),
-    );
-    if (result.reason !== sdk.ResultReason.SynthesizingAudioCompleted) {
-      throw fromCancellation(sdk.CancellationDetails.fromResult(result));
-    }
-    return result.audioData;
-  } catch (error) {
-    throw toServiceError(error);
-  } finally {
-    synthesizer.close();
-  }
-}
-
 function fromCancellation(details: sdk.CancellationDetails): ServiceError {
   console.error("Azure cancelled the request:", details.errorDetails);
   switch (details.ErrorCode) {

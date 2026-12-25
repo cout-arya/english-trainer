@@ -66,3 +66,26 @@
     border-color: var(--color-esh);
   }
 }
+
+/* The partner's circle shows whose turn it is. */
+.talk-face {
+  outline: 4px solid transparent;
+  outline-offset: 5px;
+}
+.talk-face[data-phase="partner"] {
+  outline-color: var(--color-ink);
+}
+.talk-face[data-phase="listening"] {
+  outline-color: var(--color-esh);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .talk-face[data-phase="partner"],
+  .talk-face[data-phase="listening"] {
+    animation: talk-ring 1.4s ease-in-out infinite;
+  }
+  @keyframes talk-ring {
+    50% {
+      outline-offset: 10px;
+    }
+  }
+}

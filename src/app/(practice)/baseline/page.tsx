@@ -7,7 +7,6 @@ import { BaselineTest } from "@/components/baseline/test";
 import { requireUser } from "@/lib/accounts/user";
 import { geminiConnected } from "@/lib/ai/gemini";
 import { openBaseline, readBaselines } from "@/lib/baseline-store";
-import { azureConnected } from "@/lib/speech/azure";
 import { deepgramConnected } from "@/lib/speech/deepgram";
 
 export const metadata: Metadata = { title: "Baseline test" };
@@ -27,7 +26,6 @@ async function Baseline() {
   const user = await requireUser();
   if (!user) return <NeedsAccount />;
   const missing = [
-    !azureConnected() && "Azure Speech",
     !deepgramConnected() && "Deepgram",
     !geminiConnected() && "Gemini",
   ].filter((name): name is string => Boolean(name));

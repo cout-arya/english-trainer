@@ -15,13 +15,16 @@ export default function Page() {
       <Suspense fallback={<p className="mt-6 text-lg">Opening your settings.</p>}>
         <Account />
       </Suspense>
-      <section aria-labelledby="voice" className="mt-12 max-w-[60ch] border-t border-line pt-8">
-        <h2 id="voice" className="font-display text-2xl font-semibold">Sound test</h2>
+      <section aria-labelledby="extras" className="mt-12 max-w-[60ch] border-t border-line pt-8">
+        <h2 id="extras" className="font-display text-2xl font-semibold">Small extra: S and SH</h2>
         <p className="mt-3 text-lg">
-          Checks whether the scoring can tell your S from your SH. Take it again if
-          you change your microphone.
+          Short drills for people who mix up S and SH. The sound test checks
+          whether the scoring understands your voice.
         </p>
-        <Link href="/sound-test" className="btn-quiet mt-4 inline-flex items-center">Open the sound test</Link>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Link href="/sounds" className="btn-quiet inline-flex items-center">Practise S and SH</Link>
+          <Link href="/sound-test" className="btn-quiet inline-flex items-center">Open the sound test</Link>
+        </div>
       </section>
     </main>
   );
@@ -56,7 +59,7 @@ async function Account() {
       <section aria-labelledby="delete" className="mt-12 max-w-[60ch] border-t border-line pt-8">
         <h2 id="delete" className="font-display text-2xl font-semibold">Delete my account</h2>
         <p className="mt-3 text-lg">
-          Removes your account, profile, questions and progress, and the
+          Removes your account, talks, profile, questions and progress, and the
           recordings in this browser. You can&rsquo;t undo this.
         </p>
         <DeleteAccount />

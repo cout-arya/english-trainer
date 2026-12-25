@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { checkQuestions } from "@/lib/ai/write-questions";
 import { BASELINE_STEPS, isComplete, readMeasures, type BaselineAttempt } from "@/lib/baseline";
 import { removeContacts } from "@/lib/contacts";
-import { BASELINE_DRILLS, DRILLS } from "@/lib/drills";
 import { plainText, QUESTION_TYPES, STARTER_QUESTIONS } from "@/lib/questions";
 import { DEFAULT_FILLERS, measureSpeech, perMinute } from "@/lib/speech/metrics";
 
@@ -108,11 +107,8 @@ describe("baseline", () => {
   const answer = (over: Partial<BaselineAttempt>): BaselineAttempt => ({
     step: "answer-1", prompt: "Q", transcript: "T", speechMs: 60_000, words: 100, longPauses: 4, fillers: 6, repeats: 0, covered: true, ...over,
   });
-  it("uses 21 sounds that the trainer never shows", () => {
-    expect(BASELINE_DRILLS.flatMap((d) => d.words.flatMap((w) => w.sounds))).toHaveLength(21);
-    const trained = new Set(DRILLS.map((d) => d.id));
-    expect(BASELINE_DRILLS.some((d) => trained.has(d.id))).toBe(false);
-    expect(new Set(BASELINE_STEPS.map((s) => s.id)).size).toBe(9);
+  it("starts with everyday talk", () => {
+    expect(BASELINE_STEPS.map((s) => s.id)).toEqual(["everyday", "passage", "answer-1", "answer-2"]);
   });
   it("counts an answer as complete only from 60 to 90 seconds and on the question", () => {
     expect([59_999, 60_000, 90_000, 90_001].map((speechMs) => isComplete({ covered: true, speechMs }))).toEqual([false, true, true, false]);
@@ -120,10 +116,14 @@ describe("baseline", () => {
   });
   it("gives all five measures a value, using answers but not the passage", () => {
     const measures = readMeasures({
-      finishedAt: "", activeDays: 1, sounds: { swapped: 4, total: 20 },
-      attempts: [answer({}), answer({ speechMs: 30_000, longPauses: 5, fillers: 0 }), answer({ covered: null, longPauses: 99, fillers: 99 })],
+      finishedAt: "", activeDays: 1, sounds: { swapped: 0, total: 0 },
+      attempts: [answer({}), answer({ speechMs: 30_000, words: 20, longPauses: 5, fillers: 0 }), answer({ covered: null, longPauses: 99, fillers: 99, words: 120 })],
     });
-    expect(measures.map((m) => m.value)).toEqual(["20% (4 of 20 sounds)", "6 a minute", "4 a minute", "1 of 2", "1 day in the last week"]);
-    expect(measures.map((m) => m.target)).toEqual(["10% or lower", "3 a minute or lower", "2 a minute or lower", "8 out of 10", "5 days a week"]);
+    expect(measures.map((m) => m.value)).toEqual(["6 a minute", "4 a minute", "80 words a minute", "1 of 2", "1 day in the last week"]);
+    expect(measures.map((m) => m.target)).toEqual(["3 a minute or lower", "2 a minute or lower", "100 words a minute", "8 out of 10", "5 days a week"]);
+  });
+  it("still shows S and SH for the first tests, which had them", () => {
+    const measures = readMeasures({ finishedAt: "", activeDays: 0, sounds: { swapped: 4, total: 20 }, attempts: [answer({})] });
+    expect(measures.at(-1)).toMatchObject({ id: "sounds", value: "20% (4 of 20 sounds)" });
   });
 });

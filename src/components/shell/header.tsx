@@ -13,7 +13,7 @@ export function Header({ practice = false }: { practice?: boolean }) {
       <nav aria-label="Main" className="flex flex-wrap items-center gap-x-6 gap-y-1">
         {practice && (
           <>
-            <NavLink href="/sounds">Sound trainer</NavLink>
+            <NavLink href="/talk">Talk</NavLink>
             <NavLink href="/questions">Questions</NavLink>
             <NavLink href="/baseline">Baseline</NavLink>
             <NavLink href="/profile">Profile</NavLink>
@@ -34,7 +34,7 @@ export function Header({ practice = false }: { practice?: boolean }) {
 async function Entry() {
   const user = await getUser();
   return user || !accountsReady() ? (
-    <NavLink href="/sounds">Practise</NavLink>
+    <NavLink href="/start">Practise</NavLink>
   ) : (
     <NavLink href="/sign-in">Sign in</NavLink>
   );

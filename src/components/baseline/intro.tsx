@@ -6,11 +6,11 @@ export function BaselineIntro({ missing }: { missing: string[] }) {
     <section>
       <h2 className="max-w-[18ch] font-display text-5xl font-semibold">Find your starting point</h2>
       <p className="mt-5 max-w-[60ch] text-lg">
-        This takes about 8 minutes. Later results are compared with it, so speak
+        This takes about 7 minutes. Later results are compared with it, so speak
         the way you normally do. Nobody is judging this one.
       </p>
       <ol className="mt-7 grid max-w-[60ch] list-decimal gap-3 pl-6 text-lg">
-        <li>Say 6 short phrases.</li>
+        <li>Talk about your normal day.</li>
         <li>Read one short passage aloud.</li>
         <li>Answer 2 interview questions. You get 20 seconds to think before each one.</li>
       </ol>

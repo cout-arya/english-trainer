@@ -1,10 +1,8 @@
-import { BASELINE_DRILLS, type Drill } from "@/lib/drills";
 import { mixUpRate } from "@/lib/review";
 import type { SoundResult } from "@/lib/speech/classify";
 import { perMinute, type SpeechNumbers } from "@/lib/speech/metrics";
 
 export type BaselineStep =
-  | { id: string; kind: "sounds"; drill: Drill }
   | { id: string; kind: "passage"; text: string }
   | { id: string; kind: "answer"; question: string };
 
@@ -18,7 +16,7 @@ const PASSAGE =
 
 /** The same steps every time, so that two tests can be compared. */
 export const BASELINE_STEPS: BaselineStep[] = [
-  ...BASELINE_DRILLS.map((drill) => ({ id: drill.id, kind: "sounds" as const, drill })),
+  { id: "everyday", kind: "answer", question: "What do you usually do on a normal day?" },
   { id: "passage", kind: "passage", text: PASSAGE },
   { id: "answer-1", kind: "answer", question: "Tell me about yourself and the work you want to do." },
   { id: "answer-2", kind: "answer", question: "Tell me about a project you worked on. What was your part in it?" },
@@ -27,7 +25,7 @@ export const BASELINE_STEPS: BaselineStep[] = [
 export const findStep = (id: string) => BASELINE_STEPS.find((step) => step.id === id);
 
 /** Longest recording for each kind of step. The learner can stop earlier. */
-export const STEP_MS = { sounds: 5_000, passage: 90_000, answer: 120_000 };
+export const STEP_MS = { passage: 90_000, answer: 120_000 };
 export const THINKING_S = 20;
 export const ANSWER_S = { min: 60, max: 90 };
 
@@ -40,6 +38,7 @@ export type BaselineAttempt = SpeechNumbers & {
 
 export type BaselineResult = {
   finishedAt: string;
+  /** Only the first tests had S and SH phrases. The total is 0 for the others. */
   sounds: { swapped: number; total: number };
   activeDays: number;
   attempts: BaselineAttempt[];
@@ -52,27 +51,35 @@ export type Measure = { id: string; name: string; value: string; target: string 
 
 const round = (value: number) => Math.round(value * 10) / 10;
 
-/** The five measures from the plan, each with its 8-week target. */
+/** Words a minute over several recordings together. */
+export function pace(attempts: BaselineAttempt[]): number {
+  const sum = (key: "words" | "speechMs") => attempts.reduce((total, a) => total + a[key], 0);
+  return Math.round(perMinute(sum("words"), sum("speechMs")));
+}
+
+/** Five speaking measures, each with its 8-week target. */
 export function readMeasures(result: BaselineResult): Measure[] {
   const answers = result.attempts.filter((a) => a.covered !== null);
   const total = (pick: (a: BaselineAttempt) => number) => answers.reduce((sum, a) => sum + pick(a), 0);
   const speechMs = total((a) => a.speechMs);
-  const { swapped, total: heard } = result.sounds;
-  const mixUps = mixUpRate({ swapped, clear: heard - swapped }) ?? 0;
   const pauses = round(perMinute(total((a) => a.longPauses), speechMs));
   const fillers = round(perMinute(total((a) => a.fillers), speechMs));
   const half = (value: number, unit: string) =>
     value > 0 ? `${round(value / 2)}${unit} or lower` : "Stay at 0";
-  const percent = Math.round(mixUps * 100);
+  const speaking = pace(answers);
+  const reading = pace(result.attempts.filter((a) => a.covered === null));
+  const { swapped, total: heard } = result.sounds;
+  const percent = Math.round((mixUpRate({ swapped, clear: heard - swapped }) ?? 0) * 100);
   return [
-    {
-      id: "sounds",
-      name: "S and SH mix-ups",
-      value: `${percent}% (${swapped} of ${heard} sounds)`,
-      target: half(percent, "%"),
-    },
     { id: "pauses", name: "Long pauses", value: `${pauses} a minute`, target: half(pauses, " a minute") },
     { id: "fillers", name: "Fillers", value: `${fillers} a minute`, target: half(fillers, " a minute") },
+    {
+      id: "pace",
+      name: "Speaking speed",
+      value: `${speaking} words a minute`,
+      // Halfway to the speed at which the learner can already read aloud.
+      target: reading > speaking ? `${Math.round((speaking + reading) / 2)} words a minute` : "Keep it steady",
+    },
     {
       id: "complete",
       name: "Complete answers",
@@ -85,6 +92,14 @@ export function readMeasures(result: BaselineResult): Measure[] {
       value: `${result.activeDays} ${result.activeDays === 1 ? "day" : "days"} in the last week`,
       target: "5 days a week",
     },
+    ...(heard > 0
+      ? [{
+          id: "sounds",
+          name: "S and SH mix-ups",
+          value: `${percent}% (${swapped} of ${heard} sounds)`,
+          target: half(percent, "%"),
+        }]
+      : []),
   ];
 }
 

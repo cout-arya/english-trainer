@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     default: "Interview English coach",
     template: "%s | Interview English coach",
   },
-  description: "Daily speaking practice for job interviews, with a clear S and SH.",
+  description: "Speak English with confidence. Talk about everyday life, then get ready for interviews.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

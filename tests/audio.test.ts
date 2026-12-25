@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { measureHiss, splitPoint, testBackupCheck } from "@/lib/speech/hiss";
-import { encodeWav, isAppWav } from "@/lib/speech/wav";
+import { encodeWav, isAppWav, recordingType } from "@/lib/speech/wav";
 
 const RATE = 48000;
 
@@ -58,6 +58,15 @@ describe("WAV files", () => {
     expect(wav.byteLength).toBe(52);
     expect(isAppWav(wav)).toBe(true);
     expect([...new Int16Array(wav, 44)]).toEqual([0, 32767, -32768, 32767]);
+  });
+  it("knows browser recordings from other files", () => {
+    const file = (start: number[] | string) => {
+      const bytes = new Uint8Array(200);
+      bytes.set(typeof start === "string" ? [...start].map((c) => c.charCodeAt(0)) : start);
+      return recordingType(bytes.buffer);
+    };
+    expect([file([0x1a, 0x45, 0xdf, 0xa3]), file("OggS"), file("\0\0\0\x20ftypiso5")]).toEqual(["audio/webm", "audio/ogg", "audio/mp4"]);
+    expect([file("<!DOCTYPE html>"), file("%PDF-1.7"), recordingType(new ArrayBuffer(4))]).toEqual([null, null, null]);
   });
   it("rejects other data and other sample rates", () => {
     expect(isAppWav(new ArrayBuffer(10))).toBe(false);

@@ -1,15 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BASELINE_STEPS } from "@/lib/baseline";
-import { BASELINE_DRILLS } from "@/lib/drills";
 import { startDatabase } from "./database.mjs";
 
 const fake = vi.hoisted(() => ({
-  azure: {} as unknown,
   words: [] as { word: string; start: number; end: number }[],
   gemini: (() => ({})) as (body: { input: string }) => unknown,
   calls: [] as { url: string; body: string }[],
 }));
-vi.mock("@/lib/speech/azure", async (original) => ({ ...(await original<object>()), assess: async () => fake.azure }));
 
 let database: Awaited<ReturnType<typeof startDatabase>>;
 let db: typeof import("@/lib/db").db;
@@ -53,47 +50,34 @@ const today = "2026-12-25";
 const goal = { targetRole: "Software developer", interviewDate: "", dailyMinutes: 20 };
 const timed = (count: number, seconds: number) =>
   Array.from({ length: count }, (_, i) => ({ word: `w${i}`, start: (i * seconds) / count, end: ((i + 1) * seconds) / count }));
-const sayClearly = (id: string) => {
-  const drill = BASELINE_DRILLS.find((d) => d.id === id);
-  if (!drill) return;
-  fake.azure = {
-    NBest: [{ Words: drill.words.map((w) => ({
-      Word: w.key,
-      Phonemes: w.sounds.map((s) => {
-        const Phoneme = s === "s" ? "s" : "ʃ";
-        return { Phoneme, PronunciationAssessment: { NBestPhonemes: [{ Phoneme, Score: 90 }] } };
-      }),
-    })) }],
-  };
-};
-
 describe("baseline test", () => {
   it("saves each step, finishes on the last one and gives every measure a value", async () => {
     await baseline.startBaseline("asha");
     await db().practiceDay.createMany({
       data: ["2026-12-25", "2026-12-19", "2026-12-18"].map((day) => ({ userId: "asha", day, clear: 1, swapped: 0 })),
     });
+    const talk = (day: string, speaker: string) =>
+      db().conversation.create({ data: { userId: "asha", topic: "day", partner: "anu", day, turns: { create: { position: 0, speaker, text: "Hi" } } } });
+    await Promise.all([talk("2026-12-25", "learner"), talk("2026-12-22", "learner"), talk("2026-12-21", "partner")]);
     fake.words = timed(150, 70);
     fake.gemini = () => ({ covered: true });
     for (const [i, step] of BASELINE_STEPS.entries()) {
-      sayClearly(step.id);
       const result = await baseline.saveStep("asha", step.id, wav, today);
       expect(result.done).toHaveLength(i + 1);
       expect(result.finished).toBe(i === BASELINE_STEPS.length - 1);
     }
     const [done] = await baseline.readBaselines("asha");
-    // 19 December is inside the last 7 days, and 18 December is not.
-    expect(done).toMatchObject({ sounds: { swapped: 0, total: 21 }, activeDays: 2 });
-    expect(done.attempts.map((a) => [a.step, a.covered])).toEqual([["answer-1", true], ["answer-2", true], ["passage", null]]);
+    // 19, 22 and 25 December count once each. 18 December is too old, and nobody
+    // spoke in the talk on 21 December.
+    expect(done).toMatchObject({ activeDays: 3 });
+    expect(done.attempts.map((a) => [a.step, a.covered])).toEqual([["answer-1", true], ["answer-2", true], ["everyday", true], ["passage", null]]);
     expect(await baseline.openBaseline("asha")).toBeNull();
     expect(await baseline.readBaselines("ravi")).toEqual([]);
     expect(fake.calls.filter((c) => c.url.includes("deepgram")).every((c) => c.url.includes("mip_opt_out=true"))).toBe(true);
   });
   it("saves nothing when no voice was heard", async () => {
     await baseline.startBaseline("asha");
-    fake.azure = {};
     fake.words = [];
-    await expect(baseline.saveStep("asha", BASELINE_STEPS[0].id, wav, today)).rejects.toThrow("not clear enough");
     await expect(baseline.saveStep("asha", "passage", wav, today)).rejects.toThrow("not clear enough");
     expect((await baseline.openBaseline("asha"))?.done).toEqual([]);
   });

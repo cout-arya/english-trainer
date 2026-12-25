@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { ServiceError } from "@/lib/service-error";
 import type { SpokenWord } from "./metrics";
+import { recordingType } from "./wav";
 
 export const deepgramConnected = () => Boolean(process.env.DEEPGRAM_API_KEY?.trim());
 
@@ -28,7 +29,7 @@ const reply = z.object({
 
 /** Writes down what was said, keeping every "um", with the time of each word. */
 export async function transcribe(
-  wav: ArrayBuffer,
+  recording: ArrayBuffer,
 ): Promise<{ transcript: string; words: SpokenWord[] }> {
   if (!deepgramConnected()) {
     throw new ServiceError(
@@ -53,9 +54,9 @@ export async function transcribe(
         method: "POST",
         headers: {
           authorization: `Token ${process.env.DEEPGRAM_API_KEY!.trim()}`,
-          "content-type": "audio/wav",
+          "content-type": recordingType(recording) ?? "application/octet-stream",
         },
-        body: wav,
+        body: recording,
         signal: AbortSignal.timeout(30_000),
       },
     );

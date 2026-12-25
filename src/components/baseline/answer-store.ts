@@ -4,7 +4,7 @@ import { clear, createStore, set } from "idb-keyval";
 const store = () => createStore("answers", "recordings");
 
 /** Saving can fail when the browser is full. The transcript is already safe. */
-export const keepAnswer = (attemptId: string, wav: ArrayBuffer) =>
-  set(attemptId, wav, store()).catch(() => {});
+export const keepAnswer = (attemptId: string, speech: Blob) =>
+  set(attemptId, speech, store()).catch(() => {});
 
 export const deleteAnswers = () => clear(store());

@@ -6,17 +6,15 @@ import { beginBaseline } from "@/app/profile-actions";
 import { ANSWER_S, BASELINE_STEPS, STEP_MS, THINKING_S, type BaselineStep } from "@/lib/baseline";
 import { toDay } from "@/lib/review";
 import { SubmitButton } from "../account/submit-button";
-import { closeMicrophone, openMicrophone, recordClip, RecorderError } from "../recorder";
+import { closeMicrophone, openMicrophone, recordSpeech, RecorderError } from "../recorder";
 import { check } from "../request";
-import { DrillText } from "../sound-trainer/drill-text";
 import { keepAnswer } from "./answer-store";
 
 type Phase = "ready" | "thinking" | "recording" | "sending";
 
 const TITLES: Record<BaselineStep["kind"], string> = {
-  sounds: "Say this phrase once, in your normal voice.",
   passage: "Read this aloud at a comfortable speed.",
-  answer: "Answer this question as you would in an interview.",
+  answer: "Answer this question in your own words.",
 };
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -26,7 +24,7 @@ export function BaselineTest({ done: saved }: { done: string[] }) {
   const [done, setDone] = useState(saved);
   const [phase, setPhase] = useState<Phase>("ready");
   const [seconds, setSeconds] = useState(0);
-  const [recording, setRecording] = useState<ArrayBuffer | null>(null);
+  const [recording, setRecording] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const stop = useRef<AbortController | null>(null);
 
@@ -46,20 +44,20 @@ export function BaselineTest({ done: saved }: { done: string[] }) {
   if (!step) return <p className="text-lg" role="status">Adding up your results.</p>;
   const { id, kind } = step;
 
-  async function send(wav: ArrayBuffer) {
+  async function send(speech: Blob) {
     setPhase("sending");
     setError(null);
     try {
       const response = await check(
         fetch(`/api/baseline/${id}?day=${toDay(new Date())}`, {
           method: "POST",
-          headers: { "content-type": "audio/wav" },
-          body: wav,
+          headers: { "content-type": "application/octet-stream" },
+          body: speech,
         }),
       );
       const result = (await response.json()) as { done: string[]; finished: boolean; attemptId: string | null };
       // Kept in this browser only, to play beside later answers.
-      if (kind === "answer" && result.attemptId) await keepAnswer(result.attemptId, wav);
+      if (kind === "answer" && result.attemptId) await keepAnswer(result.attemptId, speech);
       setRecording(null);
       setDone(result.done);
       setPhase("ready");
@@ -76,20 +74,20 @@ export function BaselineTest({ done: saved }: { done: string[] }) {
   async function record() {
     setError(null);
     setRecording(null);
-    let wav: ArrayBuffer;
+    let speech: Blob;
     try {
       await openMicrophone();
       setSeconds(0);
       setPhase("recording");
       stop.current = new AbortController();
-      ({ wav } = await recordClip(STEP_MS[kind], stop.current.signal));
+      speech = await recordSpeech(STEP_MS[kind], stop.current.signal);
     } catch (problem) {
       setPhase("ready");
       setError(problem instanceof RecorderError ? problem.message : "Recording failed. Reload the page and try again.");
       return;
     }
-    setRecording(wav);
-    await send(wav);
+    setRecording(speech);
+    await send(speech);
   }
 
   const thinkingLeft = Math.max(0, THINKING_S - seconds);
@@ -104,7 +102,6 @@ export function BaselineTest({ done: saved }: { done: string[] }) {
 
       <div className="mt-10" key={id}>
         <h2 className="mb-4 text-lg">{TITLES[kind]}</h2>
-        {step.kind === "sounds" && <DrillText drill={step.drill} results={null} />}
         {step.kind === "passage" && (
           <p data-testid="passage" className="max-w-[58ch] text-[clamp(1.25rem,2.5vw,1.625rem)] leading-[1.65]">{step.text}</p>
         )}
@@ -126,10 +123,10 @@ export function BaselineTest({ done: saved }: { done: string[] }) {
 
       <div className="mt-7 min-h-8 text-lg" aria-live="polite">
         {phase === "thinking" && thinkingLeft === 0 && <p className="font-bold">Time to speak. Press Start answering.</p>}
-        {phase === "sending" && <p>{kind === "sounds" ? "Checking your sounds." : "Writing down what you said. This takes a few seconds."}</p>}
+        {phase === "sending" && <p>Writing down what you said. This takes a few seconds.</p>}
       </div>
       {phase === "thinking" && thinkingLeft > 0 && <p className="text-lg">{thinkingLeft} seconds to think</p>}
-      {phase === "recording" && kind !== "sounds" && (
+      {phase === "recording" && (
         <p className="text-lg">
           <span className="font-bold tabular-nums">{clock(seconds)}</span>
           {kind === "answer" && ` Aim for ${ANSWER_S.min} to ${ANSWER_S.max} seconds.`}

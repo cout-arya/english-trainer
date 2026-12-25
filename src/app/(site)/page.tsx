@@ -1,73 +1,70 @@
 import Link from "next/link";
 
-const S = ({ children }: { children: string }) => <span className="text-ess">{children}</span>;
-const SH = ({ children }: { children: string }) => <span className="text-esh">{children}</span>;
+const EXAMPLE = [
+  { who: "Anu", text: "Hi! It's nice to talk to you. How is your day going?" },
+  { who: "You", text: "My day is good. I met my friends and we ate samosas near the college." },
+  { who: "Anu", text: "Hot samosas with friends sound wonderful. What did you talk about?" },
+];
 
-const STEPS = [
+const PARTS = [
   {
-    title: "Say an interview phrase",
-    text: "Hear it first if you like. Then record it once, in your normal voice and accent.",
+    title: "Talk about simple things",
+    text: "Your day, food, films, family or weekend plans. If you know basic English, you can start today.",
   },
   {
-    title: "See which sound slipped",
-    text: "Every S and SH is checked by itself, so you know the exact word to fix and how to place your mouth.",
+    title: "Get help, not corrections",
+    text: "Stuck? Ask for a way to begin your sentence. Your partner never stops you to fix a mistake.",
   },
   {
-    title: "Meet it again tomorrow",
-    text: "A missed phrase returns the next day, then after 3 and 7 days, until it stays clear.",
+    title: "Leave with better sentences",
+    text: "After the talk, see up to three of your own sentences said better, and hear how they sound.",
   },
 ];
 
 export default function Home() {
   return (
     <main className="mx-auto w-full max-w-6xl px-5 pb-24 sm:px-8">
-      <section className="pb-20 pt-16 sm:pt-24">
-        <h1 className="max-w-[12ch] font-display text-[clamp(3.25rem,10vw,7.5rem)] font-bold leading-[1.02] tracking-tight">
-          <S>S</S>ay it <SH>sh</SH>arp in the interview
+      <section className="pb-16 pt-16 sm:pt-24">
+        <h1 className="max-w-[13ch] font-display text-[clamp(3rem,9vw,6.75rem)] font-bold leading-[1.02] tracking-tight">
+          Speak English without the fear
         </h1>
         <p className="mt-7 max-w-[52ch] text-xl">
-          Daily speaking practice for job interviews. It trains a clear S and SH
-          in the words you will really use, and keeps your Indian accent.
+          Talk out loud with an AI partner about everyday life. Build your
+          confidence first, then get ready for job interviews.
         </p>
         <Link href="/start" className="btn mt-9 inline-flex items-center bg-ink">
-          Start practising
+          Start talking
         </Link>
       </section>
 
       <section aria-labelledby="example" className="border-y-2 border-ink py-12">
-        <h2 id="example" className="text-lg font-bold">
-          An example result
-        </h2>
-        <p className="mt-4 font-display text-[clamp(2.25rem,7vw,5rem)] font-bold leading-[1.2] tracking-tight">
-          a <S>s</S>y<S>s</S>tem{" "}
-          <span className="inline-block">
-            <span className="text-esh underline decoration-wavy decoration-[0.06em] underline-offset-[0.16em]">
-              sh
-            </span>
-            utdown
-          </span>
-        </p>
-        <p className="mt-6 max-w-[60ch] text-lg">
-          In <strong>shutdown</strong>, your SH sounded like S. Lips rounded,
-          tongue pulled slightly back.
-        </p>
-        <p className="mt-2 max-w-[60ch] text-soft">
-          When the scoring is not sure, it says so. That never counts as a mistake.
-        </p>
-      </section>
-
-      <section aria-labelledby="how" className="pt-16">
-        <h2 id="how" className="font-display text-4xl font-semibold">
-          Eight phrases a day
-        </h2>
-        <ol className="mt-8 grid gap-10 md:grid-cols-3">
-          {STEPS.map((step) => (
-            <li key={step.title}>
-              <h3 className="font-display text-2xl font-semibold">{step.title}</h3>
-              <p className="mt-2 text-lg text-soft">{step.text}</p>
+        <h2 id="example" className="text-lg font-bold">How a talk sounds</h2>
+        <ol className="mt-6 grid gap-6">
+          {EXAMPLE.map((line) => (
+            <li key={line.text} className={line.who === "You" ? "sm:pl-24" : ""}>
+              <p className="text-soft">{line.who}</p>
+              <p className="max-w-[36ch] font-display text-[clamp(1.375rem,3vw,2.125rem)] font-semibold leading-snug">{line.text}</p>
             </li>
           ))}
         </ol>
+      </section>
+
+      <section aria-label="How it helps" className="grid gap-10 pt-16 md:grid-cols-3">
+        {PARTS.map((part) => (
+          <div key={part.title}>
+            <h2 className="font-display text-2xl font-semibold">{part.title}</h2>
+            <p className="mt-2 text-lg text-soft">{part.text}</p>
+          </div>
+        ))}
+      </section>
+
+      <section aria-labelledby="interviews" className="mt-20 max-w-[60ch]">
+        <h2 id="interviews" className="font-display text-4xl font-semibold">Then prepare for interviews</h2>
+        <p className="mt-4 text-lg">
+          Get interview questions written from your own resume and the job you want.
+          A short speaking test shows where you are today, so you can see yourself
+          improve.
+        </p>
       </section>
     </main>
   );

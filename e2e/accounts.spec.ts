@@ -109,7 +109,7 @@ test("signs out, and deletes the account with its progress", async ({ page, cont
   await expect(page.getByText("asha@example.com")).toBeVisible();
   await page.screenshot({ path: "test-results/settings.png", fullPage: true });
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("link", { name: "Start practising" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start talking" })).toBeVisible();
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/sign-in$/);
 
@@ -117,6 +117,6 @@ test("signs out, and deletes the account with its progress", async ({ page, cont
   await page.goto("/settings");
   await page.getByRole("button", { name: "Delete my account" }).click();
   await page.getByRole("button", { name: "Delete everything" }).click();
-  await expect(page.getByRole("link", { name: "Start practising" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start talking" })).toBeVisible();
   expect(await query('SELECT 1 FROM "user" WHERE "id" = $1', ["asha"])).toHaveLength(0);
 });

@@ -1,14 +1,14 @@
 import "server-only";
 import { z } from "zod";
+import { activeDays } from "@/lib/activity";
 import { coversQuestion } from "@/lib/ai/check-answer";
 import { BASELINE_STEPS, findStep, heardSounds, type BaselineResult, type BaselineStep } from "@/lib/baseline";
 import { db } from "@/lib/db";
 import { addDays, type Day } from "@/lib/review";
 import { ServiceError } from "@/lib/service-error";
-import { assess } from "@/lib/speech/azure";
-import { classify, readDrillScores, type SoundResult } from "@/lib/speech/classify";
 import { transcribe } from "@/lib/speech/deepgram";
 import { DEFAULT_FILLERS, measureSpeech } from "@/lib/speech/metrics";
+import { NothingHeard } from "@/lib/speech/nothing-heard";
 
 const soundsShape = z.record(z.string(), z.array(z.enum(["clear", "swapped", "unsure"])));
 
@@ -22,7 +22,7 @@ export async function openBaseline(userId: string): Promise<{ id: string; done: 
   if (!open) return null;
   return {
     id: open.id,
-    done: [...Object.keys(soundsShape.parse(open.sounds)), ...open.attempts.map((a) => a.step!)],
+    done: open.attempts.map((a) => a.step!),
   };
 }
 
@@ -53,35 +53,24 @@ export async function startBaseline(userId: string) {
   ]);
 }
 
-export class NothingHeard extends Error {}
-
 const nothingHeard = () =>
   new NothingHeard("Your voice was not clear enough to use. Move closer to the microphone and record again.");
 
-type Scored =
-  | { sounds: SoundResult[] }
-  | { attempt: { prompt: string; transcript: string; covered: boolean | null } & ReturnType<typeof measureSpeech> };
-
-async function score(step: BaselineStep, wav: ArrayBuffer, fillers: string[]): Promise<Scored> {
-  if (step.kind === "sounds") {
-    const scores = readDrillScores(await assess(wav, step.drill.text), step.drill);
-    const sounds = scores.flat().map((s) => classify(s));
-    if (sounds.every((s) => s === "unsure")) throw nothingHeard();
-    return { sounds };
-  }
-  const { transcript, words } = await transcribe(wav);
+async function score(step: BaselineStep, speech: ArrayBuffer, fillers: string[]) {
+  const { transcript, words } = await transcribe(speech);
   const numbers = measureSpeech(words, fillers);
   if (numbers.words < 5) throw nothingHeard();
   const prompt = step.kind === "answer" ? step.question : step.text;
   const covered = step.kind === "answer" ? await coversQuestion(step.question, transcript) : null;
-  return { attempt: { prompt, transcript, covered, ...numbers } };
+  const { speechMs, words: count, longPauses, fillers: filler, repeats } = numbers;
+  return { prompt, transcript, covered, speechMs, words: count, longPauses, fillers: filler, repeats };
 }
 
 /** Scores one step and saves it. The last step finishes the test. */
 export async function saveStep(
   userId: string,
   stepId: string,
-  wav: ArrayBuffer,
+  speech: ArrayBuffer,
   today: Day,
 ): Promise<{ done: string[]; finished: boolean; attemptId: string | null }> {
   const step = findStep(stepId);
@@ -90,7 +79,9 @@ export async function saveStep(
   if (open.done.includes(stepId)) return { done: open.done, finished: false, attemptId: null };
 
   const profile = await db().profile.findUnique({ where: { userId }, select: { fillerWords: true } });
-  const scored = await score(step, wav, profile?.fillerWords ?? DEFAULT_FILLERS);
+  const attempt = await score(step, speech, profile?.fillerWords ?? DEFAULT_FILLERS);
+
+  const active = await activeDays(userId, addDays(today, -6), today);
 
   return db().$transaction(async (tx) => {
     // Locks the test, so that two tabs cannot overwrite each other's steps.
@@ -99,32 +90,22 @@ export async function saveStep(
       where: { id: open.id },
       include: { attempts: { select: { step: true } } },
     });
-    const sounds = soundsShape.parse(row.sounds);
-    const done = new Set([...Object.keys(sounds), ...row.attempts.map((a) => a.step!)]);
+    const done = new Set(row.attempts.map((a) => a.step!));
     let attemptId: string | null = null;
     if (!done.has(stepId)) {
-      if ("sounds" in scored) sounds[stepId] = scored.sounds;
-      else {
-        const saved = await tx.attempt.create({
-          data: { ...scored.attempt, userId, baselineId: open.id, step: stepId },
-        });
-        attemptId = saved.id;
-      }
+      const saved = await tx.attempt.create({
+        data: { ...attempt, userId, baselineId: open.id, step: stepId },
+      });
+      attemptId = saved.id;
       done.add(stepId);
     }
     const finished = BASELINE_STEPS.every((s) => done.has(s.id));
-    await tx.baseline.update({
-      where: { id: open.id },
-      data: {
-        sounds,
-        ...(finished && {
-          finishedAt: new Date(),
-          activeDays: await tx.practiceDay.count({
-            where: { userId, day: { gt: addDays(today, -7), lte: today } },
-          }),
-        }),
-      },
-    });
+    if (finished) {
+      await tx.baseline.update({
+        where: { id: open.id },
+        data: { finishedAt: new Date(), activeDays: active.size },
+      });
+    }
     return { done: [...done], finished, attemptId };
   });
 }

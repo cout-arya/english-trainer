@@ -1,18 +1,16 @@
 # Interview English coach
 
-A website for practising spoken English for job interviews.
+A website that helps people speak English with confidence. Talk aloud about
+everyday life first, then get ready for job interviews.
 
-- **Sound trainer** (`/sounds`): daily S and SH practice in phrases and
-  interview sentences.
-- **Sound test** (`/sound-test`): checks whether speech scoring can tell S from
-  SH in your voice.
-- **Baseline test** (`/baseline`): 6 phrases, a passage and 2 interview answers
-  give five starting numbers to improve on.
-- **Questions** (`/questions`): 60 starter questions, plus questions written from
-  your resume and target job.
+- **Talk** (`/talk`): a spoken conversation with an AI partner about simple
+  topics, with help when you are stuck and better sentences afterwards.
+- **Questions** (`/questions`): 60 interview questions, plus questions written
+  from your resume and target job.
+- **Baseline test** (`/baseline`): four short recordings that give five starting
+  numbers to improve on.
 - **Profile** (`/profile`, `/welcome`): your goal, resume and job description.
-- **Accounts**: Google sign-in for approved emails, with progress shared between
-  your laptop and phone. Until this is set up, progress stays in the browser.
+- **Settings** (`/settings`): your account, and a small extra for S and SH.
 
 ## Start the app
 
@@ -74,26 +72,31 @@ that browser is copied to your account the first time you open the trainer.
 
 ## Connect Gemini and Deepgram
 
-The baseline test and resume questions need an account and these two free keys in
-`.env.local`:
+Talking, the baseline test and resume questions need an account and these two free
+keys in `.env.local`:
 
 1. `GEMINI_API_KEY=` from https://aistudio.google.com/apikey
 2. `DEEPGRAM_API_KEY=` from https://console.deepgram.com
 
 After an update that changes the database, run `npm run db:setup` again.
 
-## Practise every day
+## Talk every day
 
-1. Press **Hear it** for a model voice, if you want one.
-2. Press **Record**, say the phrase once, then press **Stop**.
-3. Read the result. A wavy line marks a swapped sound. A dotted line means the
-   scoring was not sure, which never counts as a mistake.
-4. Try a missed phrase again straight away.
+1. Open **Talk**, choose a partner and pick a topic.
+2. Listen to the question, then speak. The microphone opens by itself, and closes
+   when you stop for about 3 seconds. **I'm done** sends your answer sooner.
+3. Stuck? Press **Help me start** for two ways to begin.
+4. Press **End the talk** to see how long you spoke and up to three better
+   sentences.
 
-A day has 8 drills. A missed phrase returns the next day, then 3 and 7 days
-later once you say it clearly. Retries on the same day do not cancel the review.
+Headphones help, because the microphone cannot then hear your partner.
 
-## Take the test
+## S and SH practice (optional)
+
+Open it from **Settings**. A day has 8 short drills. A missed phrase returns the
+next day, then 3 and 7 days later once you say it clearly.
+
+## Take the sound test (optional)
 
 1. Use a quiet room. Headphones make S and SH easier to hear.
 2. Press **Record** and say the word once.
@@ -113,10 +116,10 @@ Azure passes when it is correct at least 85% of the time and marks no more than
   progress. Google's access keys are not stored.
 - Your resume is saved without your name, email, phone, links and address, as far
   as the app can find them. Check the saved text.
-- The saved resume and your answer transcripts are sent to Google Gemini. On its
+- Your talks, saved resume and answer transcripts are sent to Google Gemini as text. On its
   free plan, Google may use them to improve its products.
-- Interview answers are sent to Deepgram, with its training option switched off.
-  The recordings stay in your browser.
+- What you say is sent to Deepgram, with its training option switched off.
+  Recordings of talks are not kept.
 - **Settings > Delete my account** removes all of it.
 - When Azure is connected, each recording is sent to Azure for scoring. The app
   does not save it on the server.
@@ -147,6 +150,8 @@ Azure passes when it is correct at least 85% of the time and marks no more than
 | `src/components/sound-test` | The test page |
 | `src/lib/accounts` | Settings, Google sign-in and the current user |
 | `src/lib/speech/metrics.ts` | Counts pace, pauses, fillers and repeats |
+| `src/lib/talk`, `src/lib/ai/talk.ts` | Topics, saving talks, and the partner's rules |
+| `src/components/talk` | The conversation screen and report |
 | `src/lib/baseline.ts`, `src/lib/baseline-store.ts` | Baseline steps, measures and saving |
 | `src/lib/ai` | Gemini requests, with every reply checked |
 | `src/lib/contacts.ts` | Removes contact details from a resume |

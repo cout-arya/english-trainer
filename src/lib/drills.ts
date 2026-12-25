@@ -69,16 +69,6 @@ const SENTENCES = [
   "I take re{s}pon{s}ibility and own the {s}olu[ti]on.",
 ];
 
-/* Kept out of the trainer, so the baseline measures sounds nobody has practised. */
-const BASELINE_PHRASES = [
-  "a {s}ecure pa{ss}word [sh]eet",
-  "[sh]e {s}aved the {s}creen[sh]ot",
-  "di{s}cu{ss} the [sh]ift plan",
-  "a per{s}onal {s}olu[ti]on",
-  "refre[sh] the {s}e[ssi]on li{s}t",
-  "a[ss]ure the cu{s}tomer {s}ervi{ce}",
-];
-
 function parseWord(source: string): DrillWord {
   const pieces: Piece[] = source
     .split(/(\{[^}]+\}|\[[^\]]+\])/)
@@ -99,12 +89,12 @@ function parseWord(source: string): DrillWord {
 
 export const wordKey = (word: string) => word.toLowerCase().replace(/[^a-z]/g, "");
 
-const build = (level: DrillLevel, sources: string[], group: string = level): Drill[] =>
+const build = (level: DrillLevel, sources: string[]): Drill[] =>
   sources.map((source) => {
     const words = source.split(" ").map(parseWord);
     const text = source.replace(/[{}[\]]/g, "");
     // Taken from the text, so saved progress survives a change of order.
-    const id = `${group}-${text.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "")}`;
+    const id = `${level}-${text.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "")}`;
     return { id, level, text, words };
   });
 
@@ -113,9 +103,6 @@ export const DRILLS: Drill[] = [
   ...build("phrase", PHRASES),
   ...build("sentence", SENTENCES),
 ];
-
-/** 6 phrases with 21 S and SH sounds, used only in the baseline test. */
-export const BASELINE_DRILLS: Drill[] = build("phrase", BASELINE_PHRASES, "baseline");
 
 const byId = new Map(DRILLS.map((drill) => [drill.id, drill]));
 

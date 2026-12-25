@@ -19,48 +19,64 @@ export default function Privacy() {
       <div className="max-w-[65ch]">
         <h1 className="font-display text-5xl font-semibold">Privacy and terms</h1>
         <p className="mt-5 text-lg">
-          The app keeps your scores, not your voice. Last changed on 25 December 2026.
+          The app keeps your words and scores, not your voice. Last changed on 26 December 2026.
         </p>
         <Section title="Your voice">
           <p>
             When you record, the audio goes through the app&rsquo;s server to
-            Microsoft Azure, which scores the sounds, or to Deepgram, which writes
-            down your answers. The app does not save it on the server, and asks
+            Deepgram, which writes down what you said, or to Microsoft Azure, which
+            scores S and SH. The app does not save it on the server, and asks
             Deepgram not to use it for training.
           </p>
           <p>
-            Sound test recordings stay in your browser until you delete them.
-            Your answers in the baseline test stay in the browser you used. Sound
-            trainer recordings are dropped when you move to the next phrase.
+            Recordings from talks are not kept anywhere. Your answers in the
+            baseline test and your sound test recordings stay in the browser you
+            used.
+          </p>
+        </Section>
+        <Section title="Your talks">
+          <p>
+            Your speaking partner is an AI, not a person. What you say is sent as
+            text to Google Gemini, which writes the replies and the feedback. Do
+            not share passwords, bank details or other people&rsquo;s private
+            matters.
+          </p>
+          <p>
+            Your partner can remember light facts, such as a plan or a hobby. The
+            Talk page shows them, and you can make your partner forget them there.
           </p>
         </Section>
         <Section title="What your account holds">
           <ul className="grid list-disc gap-2 pl-6">
             <li>Your name, email address and picture link from Google</li>
             <li>When you signed in, with the IP address and browser used</li>
-            <li>Which phrases you practised, your scores and your review dates</li>
+            <li>Your practice days, scores and review dates</li>
             <li>Your goal, resume text, job description and questions</li>
-            <li>Transcripts of your answers, with counts of pauses and fillers</li>
+            <li>Transcripts of your talks and answers, with counts of pauses and fillers</li>
+            <li>Better versions of your sentences, and what your partner remembers</li>
           </ul>
           <p>
             The app uses Google only to check who you are. It cannot read your
             email or files, and it does not keep Google&rsquo;s access keys.
           </p>
         </Section>
-        <Section title="Your resume">
+        <Section title="Your resume and answers">
           <p>
             The app looks for your name, email, phone number, links and address, and
             removes them before saving your resume. It can miss some, so check the
-            saved text. That text goes to Google Gemini to write your questions. Your answers also go to Gemini, to check that they cover the
-            question. On its free plan, Google may use what it receives to improve
+            saved text. That text goes to Google Gemini to write your questions, and
+            your test answers go there to check that they cover the question.
+          </p>
+          <p>
+            On its free plan, Google may use everything Gemini receives to improve
             its products.
           </p>
         </Section>
         <Section title="Who handles the data">
           <p>
-            Google handles sign-in and Gemini, Microsoft Azure scores speech and
-            creates the model voice, Deepgram writes transcripts, Neon stores the database, and Vercel runs the online
-            version. Your data is not sold or used for advertising.
+            Google handles sign-in and Gemini, Microsoft Azure creates the voices and
+            scores S and SH, Deepgram writes transcripts, Neon stores the database,
+            and Vercel runs the online version. Your data is not sold or used for advertising.
           </p>
         </Section>
         <Section title="Delete everything">

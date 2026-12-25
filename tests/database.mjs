@@ -14,7 +14,10 @@ export async function startDatabase(port = 0) {
   await server.start();
   const address = server.getServerConn();
   return {
-    url: `postgresql://postgres@${address}/postgres?sslmode=disable`,
+    query: (sql, values) => db.query(sql, values),
+    // This small database mixes up connections that talk at the same time, which
+    // real Postgres never does, so the app uses one.
+    url: `postgresql://postgres@${address}/postgres?sslmode=disable&connection_limit=1`,
     stop: async () => {
       await server.stop();
       await db.close();

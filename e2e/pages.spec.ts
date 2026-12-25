@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("the home page leads to practice without an account", async ({ page }) => {
   await page.goto("/");
   await page.screenshot({ path: "test-results/home.png", fullPage: true });
-  await page.getByRole("link", { name: "Start practising" }).click();
+  await page.getByRole("link", { name: "Start talking" }).click();
   await expect(page.getByTestId("drill")).toHaveText("a system shutdown");
   await page.goto("/sign-in");
   await expect(page.getByText("Sign-in is not set up yet.")).toBeVisible();

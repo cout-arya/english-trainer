@@ -2,19 +2,33 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
-export function NavLink({ href, children }: { href: string; children: ReactNode }) {
-  const here = usePathname() === href;
+type Props = { href: string; children: ReactNode };
+
+/** A menu link that marks the page it belongs to. */
+export function NavLink(props: Props) {
+  // The address is not known while a page with an id in it is being prepared.
   return (
-    <Link
-      href={href}
-      aria-current={here ? "page" : undefined}
-      className={`inline-flex min-h-11 items-center border-b-2 ${
-        here ? "border-ink font-bold" : "border-transparent hover:border-line"
-      }`}
-    >
-      {children}
-    </Link>
+    <Suspense fallback={<MenuLink {...props} here={false} />}>
+      <MarkedLink {...props} />
+    </Suspense>
   );
 }
+
+function MarkedLink(props: Props) {
+  const path = usePathname();
+  return <MenuLink {...props} here={path === props.href || path.startsWith(`${props.href}/`)} />;
+}
+
+const MenuLink = ({ href, here, children }: Props & { here: boolean }) => (
+  <Link
+    href={href}
+    aria-current={here ? "page" : undefined}
+    className={`inline-flex min-h-11 items-center border-b-2 ${
+      here ? "border-ink font-bold" : "border-transparent hover:border-line"
+    }`}
+  >
+    {children}
+  </Link>
+);

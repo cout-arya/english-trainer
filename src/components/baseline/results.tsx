@@ -1,6 +1,5 @@
 import { beginBaseline } from "@/app/profile-actions";
-import { ANSWER_S, readMeasures, type BaselineAttempt, type BaselineResult } from "@/lib/baseline";
-import { perMinute } from "@/lib/speech/metrics";
+import { ANSWER_S, pace, readMeasures, type BaselineAttempt, type BaselineResult } from "@/lib/baseline";
 import { SubmitButton } from "../account/submit-button";
 
 const showDate = (iso: string) =>
@@ -31,11 +30,11 @@ export function BaselineResults({ results }: { results: BaselineResult[] }) {
             </tr>
           </thead>
           <tbody>
-            {start.map((measure, i) => (
+            {start.map((measure) => (
               <tr key={measure.id} className="border-b border-line align-top text-lg">
                 <th scope="row" className="py-4 pr-5 font-normal">{measure.name}</th>
                 <td className="py-4 pr-5 font-bold">{measure.value}</td>
-                {now && <td className="py-4 pr-5 font-bold">{now[i].value}</td>}
+                {now && <td className="py-4 pr-5 font-bold">{now.find((m) => m.id === measure.id)?.value ?? "Not tested"}</td>}
                 <td className="py-4 text-soft">{measure.target}</td>
               </tr>
             ))}
@@ -62,10 +61,6 @@ export function BaselineResults({ results }: { results: BaselineResult[] }) {
 
 /** Compares reading with speaking, which shows where slow answers come from. */
 function Pace({ result }: { result: BaselineResult }) {
-  const pace = (attempts: BaselineAttempt[]) => {
-    const sum = (key: "words" | "speechMs") => attempts.reduce((total, a) => total + a[key], 0);
-    return Math.round(perMinute(sum("words"), sum("speechMs")));
-  };
   const reading = pace(result.attempts.filter((a) => a.covered === null));
   const speaking = pace(result.attempts.filter((a) => a.covered !== null));
   if (!reading || !speaking) return null;

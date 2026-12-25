@@ -41,3 +41,17 @@ export function isAppWav(buffer: ArrayBuffer): boolean {
     view.getUint16(34, true) === 16
   );
 }
+
+/**
+ * The type of a recording made by a browser, from its first bytes, or `null` for
+ * anything else. Chrome and Edge make WebM, Firefox Ogg and Safari MP4.
+ */
+export function recordingType(buffer: ArrayBuffer): string | null {
+  if (buffer.byteLength < 100) return null;
+  const start = new Uint8Array(buffer, 0, 12);
+  const text = String.fromCharCode(...start);
+  if (start[0] === 0x1a && start[1] === 0x45 && start[2] === 0xdf && start[3] === 0xa3) return "audio/webm";
+  if (text.startsWith("OggS")) return "audio/ogg";
+  if (text.slice(4, 8) === "ftyp") return "audio/mp4";
+  return null;
+}

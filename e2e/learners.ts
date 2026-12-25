@@ -1,17 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { BrowserContext } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
-import { Client } from "pg";
 
 export const APP = "http://localhost:3101";
-export async function query(sql: string, values: unknown[] = []) {
-  const client = new Client({ connectionString: "postgresql://postgres@127.0.0.1:54329/postgres?sslmode=disable" });
-  await client.connect();
-  try {
-    return (await client.query(sql, values)).rows;
-  } finally {
-    await client.end();
-  }
+export async function query(sql: string, values: unknown[] = []): Promise<unknown[]> {
+  const response = await fetch("http://127.0.0.1:3198", { method: "POST", body: JSON.stringify({ sql, values }) });
+  if (!response.ok) throw new Error(await response.text());
+  return response.json();
 }
 
 /** Puts a signed-in learner straight into the test database. */

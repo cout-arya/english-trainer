@@ -27,6 +27,10 @@ model User {
   baselines Baseline[]
   attempts  Attempt[]
 
+  conversations Conversation[]
+  corrections   Correction[]
+  memories      Memory[]
+
   @@map("user")
 }
 
@@ -147,7 +151,7 @@ model Baseline {
   userId     String
   startedAt  DateTime  @default(now())
   finishedAt DateTime?
-  /// Results for each phrase: { "phrase id": ["clear", "swapped"] }
+  /// Results for S and SH phrases, which only the first tests had.
   sounds     Json      @default("{}")
   /// Days practised in the 7 days up to the end of the test.
   activeDays Int?
@@ -182,4 +186,76 @@ model Attempt {
   @@unique([baselineId, step])
   @@index([userId])
   @@map("attempt")
+}
+
+/// One spoken talk with the AI partner. It is over once `endedAt` is set.
+model Conversation {
+  id        String    @id @default(cuid())
+  userId    String
+  topic     String
+  partner   String
+  /// The learner's own calendar day, as "YYYY-MM-DD".
+  day       String
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+  /// One thing the learner did well. Empty until the talk has been reviewed.
+  praise    String?
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  turns       Turn[]
+  corrections Correction[]
+
+  @@index([userId, day])
+  @@map("conversation")
+}
+
+/// One thing said in a talk, as text. Never audio.
+model Turn {
+  id             String   @id @default(cuid())
+  conversationId String
+  position       Int
+  speaker        String // partner or learner
+  text           String
+  /// Two ways the learner could begin an answer. Only on the partner's turns.
+  starters       String[]
+  /// Numbers for the learner's turns. Zero on the partner's.
+  speechMs       Int      @default(0)
+  words          Int      @default(0)
+  longPauses     Int      @default(0)
+  fillers        Int      @default(0)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, position])
+  @@map("turn")
+}
+
+/// A sentence the learner said, with a better version. Used again in quests.
+model Correction {
+  id             String   @id @default(cuid())
+  userId         String
+  conversationId String?
+  said           String
+  better         String
+  reason         String
+  createdAt      DateTime @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("correction")
+}
+
+/// A light fact the partner can bring up later, such as a plan or a hobby.
+model Memory {
+  id        String   @id @default(cuid())
+  userId    String
+  text      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("memory")
 }
