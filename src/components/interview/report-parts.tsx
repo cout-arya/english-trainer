@@ -2,6 +2,7 @@ import { COVERED_NAMES, mainAnswer, type InterviewReview } from "@/lib/interview
 import type { Retry } from "@/lib/interview/store";
 import { TYPE_NAMES } from "@/lib/questions";
 import type { Talk } from "@/lib/talk/store";
+import { voiceUrl } from "@/lib/talk/voice";
 import { RetryAnswer } from "./retry";
 import { Stronger } from "./stronger";
 
@@ -38,7 +39,7 @@ export const QuestionReviews = ({ talk, review, retries }: { talk: Talk; review:
           {feedback && (
             <>
               <p className="mt-3 max-w-[62ch] text-lg"><strong>{COVERED_NAMES[feedback.covered]}.</strong> {feedback.note}</p>
-              <Stronger text={feedback.stronger} src={`/api/voice/stronger/${talk.id}.${question}`} />
+              <Stronger text={feedback.stronger} src={voiceUrl("stronger", `${talk.id}.${question}`)} />
             </>
           )}
           <RetryAnswer

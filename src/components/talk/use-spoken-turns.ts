@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TURN_MS, type TalkTurn } from "@/lib/talk/topics";
+import { voiceUrl } from "@/lib/talk/voice";
 import { keepAnswer } from "../baseline/answer-store";
 import { closeMicrophone, openMicrophone, recordSpeech, RecorderError, type Speech } from "../recorder";
 import { check } from "../request";
@@ -136,7 +137,7 @@ export function useSpokenTurns({ id, saved, silenceMs }: { id: string; saved: Ta
     player.current?.pause();
     setPhase("partner");
     return new Promise((resolve) => {
-      const audio = new Audio(`/api/voice/turn/${turn.id}`);
+      const audio = new Audio(voiceUrl("turn", turn.id));
       player.current = audio;
       const finish = (heard: boolean) => {
         const current = mine === step.current;

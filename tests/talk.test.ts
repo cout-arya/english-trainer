@@ -6,6 +6,7 @@ import { confidenceChecks, markMistakes, overused, readAreas, type SpokenAnswer 
 import { readSounds, weakWords, withoutFillers } from "@/lib/talk/sounds";
 import { showDay, showLength } from "@/lib/talk/show";
 import { MAX_ANSWERS, PARTNERS, TOPICS } from "@/lib/talk/topics";
+import { voiceUrl } from "@/lib/talk/voice";
 import { startDatabase } from "./database.mjs";
 
 const fake = vi.hoisted(() => ({
@@ -80,6 +81,13 @@ beforeEach(async () => {
 
 const wav = new ArrayBuffer(100);
 const start = (userId = "asha", topicId = "food") => store.startTalk(userId, { topicId, partnerId: "dev", day: "2026-12-26" });
+
+describe("voice speed", () => {
+  it("is part of the address, and single words stay slower", () => {
+    expect(voiceUrl("turn", "a1")).toBe("/api/voice/turn/a1?rate=%2B6%25");
+    expect(voiceUrl("word", "a1.0")).toBe("/api/voice/word/a1.0?rate=-8%25");
+  });
+});
 
 describe("a talk", () => {
   it("opens at once with a ready question, and a different one next time", async () => {

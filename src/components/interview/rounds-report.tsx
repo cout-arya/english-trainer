@@ -3,6 +3,7 @@ import { COVERED_NAMES } from "@/lib/interview/plan";
 import { compareNumbers, ROUNDS, roundsResult } from "@/lib/interview/rounds";
 import type { RoundSet } from "@/lib/interview/store";
 import { showDay } from "@/lib/talk/show";
+import { voiceUrl } from "@/lib/talk/voice";
 import { HearMyself } from "../talk/hear-button";
 import { NumbersTable } from "./numbers-table";
 import { ReviewMaker } from "./review-maker";
@@ -22,7 +23,7 @@ export function RoundsReport({ set }: { set: RoundSet }) {
         <section aria-labelledby="feedback" className="mt-12">
           <h2 id="feedback" className="font-display text-3xl font-semibold">Your answer</h2>
           <p className="mt-3 max-w-[62ch] text-lg"><strong>{COVERED_NAMES[set.review.covered]}.</strong> {set.review.note}</p>
-          <Stronger text={set.review.stronger} src={`/api/voice/rounds/${set.id}`} />
+          <Stronger text={set.review.stronger} src={voiceUrl("rounds", set.id)} />
         </section>
       ) : (
         <ReviewMaker id={set.id} />

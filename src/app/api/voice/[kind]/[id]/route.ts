@@ -1,6 +1,7 @@
 import { allow, fail, failFrom } from "@/lib/speech/api";
 import { speak } from "@/lib/speech/voice";
-import { spokenText, VOICE_KINDS, VOICE_RATE, voiceOnItsWay } from "@/lib/talk/store";
+import { spokenText, voiceOnItsWay } from "@/lib/talk/store";
+import { rateFor, VOICE_KINDS } from "@/lib/talk/voice";
 
 /** Says something from a talk or its report aloud. */
 export async function GET(
@@ -20,7 +21,7 @@ export async function GET(
   const spoken = await spokenText(allowed.user.id, kind, id);
   if (!spoken) return fail(404, "not_found", "There is nothing to play here.");
   try {
-    return new Response(await speak(spoken.text, { voice: spoken.voice, rate: VOICE_RATE }), { headers });
+    return new Response(await speak(spoken.text, { voice: spoken.voice, rate: rateFor(kind) }), { headers });
   } catch (error) {
     return failFrom(error);
   }

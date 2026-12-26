@@ -19,9 +19,9 @@ import { connectVoice, speak } from "@/lib/speech/voice";
 import type { Kind, Lesson, Mistake, ReportText, Sounds, SpokenAnswer } from "./report";
 import { readSounds, withoutFillers } from "./sounds";
 import { findPartner, findTopic, MAX_ANSWERS, TOPICS, type Partner, type TalkTurn, type Topic } from "./topics";
+import { rateFor, type VoiceKind } from "./voice";
 import { waitingRoom } from "./waiting";
 
-export const VOICE_RATE = "-8%";
 const MEMORIES_KEPT = 12;
 /** Too little to report on. Corrections here would only discourage. */
 const MIN_WORDS_TO_REPORT = 12;
@@ -166,7 +166,7 @@ async function prepareAnswer(
     question: reply.question,
   };
   // The browser asks for this voice as soon as it has the text.
-  voices.put(ownKey(userId, next.id), speak(next.text, { voice: talk.partner.voice, rate: VOICE_RATE }));
+  voices.put(ownKey(userId, next.id), speak(next.text, { voice: talk.partner.voice, rate: rateFor("turn") }));
   return {
     said,
     measured: { longPauses, fillers, repeats },
@@ -356,9 +356,6 @@ export async function pastTalks(
     mistakes: row.report ? row._count.corrections : null,
   }));
 }
-
-export const VOICE_KINDS = ["turn", "correction", "natural", "lesson", "word", "stronger", "rounds", "story"] as const;
-export type VoiceKind = (typeof VOICE_KINDS)[number];
 
 /** Text and voice for anything the app says aloud, only for its own learner. */
 export async function spokenText(

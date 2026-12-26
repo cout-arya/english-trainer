@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { deleteStory } from "@/app/interview-actions";
 import type { Story } from "@/lib/interview/stories";
 import { findTheme } from "@/lib/interview/themes";
+import { voiceUrl } from "@/lib/talk/voice";
 import { HearButton } from "../talk/hear-button";
 import { PractiseButton } from "./practise-button";
 
@@ -22,7 +23,7 @@ export function StoryCard({ story }: { story: Story }) {
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
         <PractiseButton story={story.id} label={story.title} />
         {/* A changed story has a new address, so an old recording is never played. */}
-        <HearButton src={`/api/voice/story/${story.id}?v=${story.updated}`} label={story.title} />
+        <HearButton src={`${voiceUrl("story", story.id)}&v=${story.updated}`} label={story.title} />
         <Link href={`/stories/${story.id}`} className="inline-flex min-h-9 items-center underline underline-offset-4">
           Edit <span className="sr-only">{story.title}</span>
         </Link>

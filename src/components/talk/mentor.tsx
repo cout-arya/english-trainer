@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Lesson } from "@/lib/talk/report";
+import { voiceUrl } from "@/lib/talk/voice";
 
 /** The mentor explains the report aloud, one part at a time. */
 export function Mentor({ id, name, parts }: { id: string; name: string; parts: Lesson["parts"] }) {
@@ -20,7 +21,7 @@ export function Mentor({ id, name, parts }: { id: string; name: string; parts: L
     [],
   );
 
-  const source = (part: number) => `/api/voice/lesson/${id}.${part}`;
+  const source = (part: number) => voiceUrl("lesson", `${id}.${part}`);
 
   function play(part: number) {
     setFailed(false);

@@ -6,6 +6,7 @@ import { confidenceChecks, markMistakes, readAreas, type Area, type Mistake } fr
 import { showDay, showLength } from "@/lib/talk/show";
 import { weakWords } from "@/lib/talk/sounds";
 import { mainAnswers, type StoredTurn, type Talk } from "@/lib/talk/store";
+import { voiceUrl } from "@/lib/talk/voice";
 import { Fixes, QuestionReviews } from "../interview/report-parts";
 import { HearButton, HearMyself } from "./hear-button";
 import { Mentor } from "./mentor";
@@ -177,7 +178,7 @@ function Answer({ turn, natural, mistakes }: { turn: StoredTurn; natural?: strin
       )}
       <p className="mt-2 flex flex-wrap gap-x-5">
         <HearMyself turnId={turn.id} />
-        {natural && <HearButton src={`/api/voice/natural/${turn.id}`}>Hear the natural way</HearButton>}
+        {natural && <HearButton src={voiceUrl("natural", turn.id)}>Hear the natural way</HearButton>}
       </p>
     </li>
   );
@@ -200,7 +201,7 @@ function MistakeGroups({ mistakes, none }: { mistakes: Numbered[]; none: string 
                   <p className="text-soft">You said: {m.said}</p>
                   <p className="text-xl font-bold">{m.better}</p>
                   <p className="mt-1 max-w-[62ch]">{m.reason}</p>
-                  <HearButton src={`/api/voice/correction/${m.id}`} label={m.better} />
+                  <HearButton src={voiceUrl("correction", m.id)} label={m.better} />
                 </div>
               </li>
             ))}
@@ -239,7 +240,7 @@ function Pronunciation({ talk, spoken }: { talk: Talk; spoken: StoredTurn[] }) {
               <li key={word} className="border-b border-line py-4">
                 <p className="text-xl font-bold">{word}{help?.like && <span className="ml-3 font-normal">say {help.like}</span>}</p>
                 {help?.tip && <p className="mt-1 max-w-[62ch]">{help.tip}</p>}
-                {help && <HearButton src={`/api/voice/word/${talk.id}.${place}`} label={word} />}
+                {help && <HearButton src={voiceUrl("word", `${talk.id}.${place}`)} label={word} />}
               </li>
             );
           })}
