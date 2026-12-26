@@ -8,7 +8,7 @@ export function Header({ practice = false }: { practice?: boolean }) {
   return (
     <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 pt-6 sm:px-8">
       <Link href="/" className="font-display text-xl font-semibold">
-        Interview English coach
+        WellAnswered
       </Link>
       <nav aria-label="Main" className="flex flex-wrap items-center gap-x-6 gap-y-1">
         {practice && (

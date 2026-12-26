@@ -6,10 +6,10 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Interview English coach",
-    template: "%s | Interview English coach",
+    default: "WellAnswered",
+    template: "%s | WellAnswered",
   },
-  description: "Speak English with confidence. Talk about everyday life, then get ready for interviews.",
+  description: "Talk in interviews like you talk to friends. Spoken practice for students and working professionals.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
