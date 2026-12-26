@@ -19,7 +19,7 @@ export default function Privacy() {
       <div className="max-w-[65ch]">
         <h1 className="font-display text-5xl font-semibold">Privacy and terms</h1>
         <p className="mt-5 text-lg">
-          The app keeps your words and scores, not your voice. Last changed on 26 December 2026.
+          The app keeps your words and scores, not your voice. Last changed on 27 December 2026.
         </p>
         <Section title="Your voice">
           <p>
@@ -42,6 +42,9 @@ export default function Privacy() {
             matters.
           </p>
           <p>
+            Your mistakes are also sent to Gemini to write new puzzles about them.
+          </p>
+          <p>
             Your partner can remember light facts, such as a plan or a hobby. The
             Talk page shows them, and you can make your partner forget them there.
           </p>
@@ -55,10 +58,15 @@ export default function Privacy() {
             <li>Transcripts of your talks, interviews and answers, with counts of pauses and fillers</li>
             <li>The stories you save</li>
             <li>Your reports, with your mistakes and lessons, and what your partner remembers</li>
+            <li>Your puzzles and answers. Your streak, points and badges are counted from these and your talks</li>
           </ul>
           <p>
             The app uses Google only to check who you are. It cannot read your
             email or files, and it does not keep Google&rsquo;s access keys.
+          </p>
+          <p>
+            Cookies in your browser keep you signed in and hold your time zone, so
+            that a day ends at your midnight.
           </p>
         </Section>
         <Section title="Your resume and answers">

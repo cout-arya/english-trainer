@@ -3,7 +3,7 @@ export const VOICE_RATE = "+6%";
 /** Single words are said slowly, so that the learner can copy every sound. */
 export const WORD_RATE = "-8%";
 
-export const VOICE_KINDS = ["turn", "correction", "natural", "lesson", "word", "stronger", "rounds", "story"] as const;
+export const VOICE_KINDS = ["turn", "correction", "natural", "lesson", "word", "stronger", "rounds", "story", "puzzle"] as const;
 export type VoiceKind = (typeof VOICE_KINDS)[number];
 
 export const rateFor = (kind: VoiceKind) => (kind === "word" ? WORD_RATE : VOICE_RATE);

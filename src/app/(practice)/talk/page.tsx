@@ -5,6 +5,7 @@ import { forgetEverything } from "@/app/talk-actions";
 import { NeedsAccount } from "@/components/account/needs-account";
 import { SubmitButton } from "@/components/account/submit-button";
 import { MissingKeys } from "@/components/missing-keys";
+import { QuestStrip } from "@/components/quests/quest-strip";
 import { TalkList } from "@/components/talk/talk-list";
 import { TopicPicker } from "@/components/talk/topic-picker";
 import { requireUser } from "@/lib/accounts/user";
@@ -24,6 +25,9 @@ export default function Page() {
         Pick something easy and just speak. Mistakes are fine here. Nobody
         corrects you while you talk.
       </p>
+      <Suspense fallback={<div className="mt-6 min-h-11" />}>
+        <QuestStrip />
+      </Suspense>
       <Suspense fallback={<p className="mt-6 text-lg">Finding your partner.</p>}>
         <Talk />
       </Suspense>

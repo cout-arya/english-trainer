@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { MENTOR } from "@/lib/ai/lesson";
 import type { Retry } from "@/lib/interview/store";
+import { canFix } from "@/lib/puzzles/puzzles";
 import { confidenceChecks, markMistakes, readAreas, type Area, type Mistake } from "@/lib/talk/report";
 import { showDay, showLength } from "@/lib/talk/show";
 import { weakWords } from "@/lib/talk/sounds";
@@ -98,6 +99,9 @@ export function Report({ talk, canReport, retries = [] }: { talk: Talk; canRepor
         <>
           <Section id="grammar" title={`Grammar and sentences${level(areas, "grammar")}`}>
             <MistakeGroups mistakes={mistakes.filter((m) => m.kind !== "vocabulary")} none={`No grammar mistakes were found in this ${kind}.`} />
+            {mistakes.some(canFix) && (
+              <Link href={`/puzzles?talk=${talk.id}`} className="btn-quiet mt-7 inline-flex items-center">Practise these mistakes as puzzles</Link>
+            )}
           </Section>
 
           <Section id="vocabulary" title={`Vocabulary${level(areas, "vocabulary")}`}>

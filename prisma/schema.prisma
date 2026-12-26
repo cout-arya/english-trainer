@@ -32,6 +32,8 @@ model User {
   memories      Memory[]
   roundSets     RoundSet[]
   stories       Story[]
+  puzzles       Puzzle[]
+  puzzleAnswers PuzzleAnswer[]
 
   @@map("user")
 }
@@ -176,6 +178,9 @@ model Attempt {
   conversationId String?
   question       Int?
   step           String?
+  /// The learner's own calendar day, for a question tried again. Rounds have
+  /// theirs in the set, and a baseline test is not practice.
+  day            String?
   prompt         String
   transcript     String
   speechMs       Int
@@ -298,22 +303,25 @@ model Turn {
 
 /// One mistake the learner made, with a better version. Used again in quests.
 model Correction {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   userId         String
   conversationId String?
   turnId         String?
   /// grammar, vocabulary or sentence
-  kind           String   @default("grammar")
+  kind           String    @default("grammar")
   /// The point to learn, such as "a or an"
-  rule           String   @default("")
-  position       Int      @default(0)
+  rule           String    @default("")
+  position       Int       @default(0)
   said           String
   better         String
   reason         String
-  createdAt      DateTime @default(now())
+  createdAt      DateTime  @default(now())
+  /// When new puzzles were written about it. Empty until then.
+  puzzledAt      DateTime?
 
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  puzzles      Puzzle[]
 
   @@index([userId])
   @@map("correction")
@@ -330,4 +338,39 @@ model Memory {
 
   @@index([userId])
   @@map("memory")
+}
+
+/// A sentence with a gap, written to practise one of the learner's mistakes.
+/// Puzzles that everyone gets live in the code.
+model Puzzle {
+  id           String   @id @default(cuid())
+  userId       String
+  correctionId String
+  rule         String
+  /// Holds one gap, written as "___".
+  text         String
+  answer       String
+  wrong        String[]
+  why          String
+  createdAt    DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  correction Correction @relation(fields: [correctionId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("puzzle")
+}
+
+/// The first answer to one puzzle on one day. Points and review days are worked
+/// out from these.
+model PuzzleAnswer {
+  userId   String
+  puzzleId String
+  day      String
+  right    Boolean
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, puzzleId, day])
+  @@map("puzzle_answer")
 }

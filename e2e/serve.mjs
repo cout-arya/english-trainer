@@ -74,6 +74,10 @@ createServer(async (request, response) => {
               { line: 1, said: "words nobody said", better: "This must never be shown", kind: "grammar", rule: "x", reason: "It is invented." },
             ],
       }
+    : properties.puzzles
+    ? { puzzles: [{ mistake: 1, text: "Last year I ___ a small app.", answer: "built", wrong: ["build", "building"], why: "Last year is over." }] }
+    : properties.results
+    ? { results: [{ number: 1, correct: ["built"] }] }
     : properties.lines
     ? {
         lines: [{ line: 1, natural: "I built the payment screen for an online shopping app." }],
@@ -120,7 +124,7 @@ const servers = [
     BETTER_AUTH_SECRET: "a-secret-used-only-by-these-tests-0123456789",
     BETTER_AUTH_URL: "http://localhost:3101",
     GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret",
-    ALLOWED_EMAILS: "asha@example.com,leela@example.com,arun@example.com,zoya@example.com,ravi@example.com,meera@example.com,kabir@example.com,noor@example.com,tara@example.com,ishan@example.com,owner@example.com,visitor@example.com",
+    ALLOWED_EMAILS: "asha@example.com,leela@example.com,arun@example.com,zoya@example.com,ravi@example.com,meera@example.com,kabir@example.com,noor@example.com,tara@example.com,ishan@example.com,diya@example.com,esha@example.com,farah@example.com,owner@example.com,visitor@example.com",
   }],
 ].map(([port, env]) => {
   const args = [next, "start", "-p", String(port)];

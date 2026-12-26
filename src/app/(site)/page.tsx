@@ -66,6 +66,14 @@ export default function Home() {
           lead. Then see what to change first, and try the answer again.
         </p>
       </section>
+
+      <section aria-labelledby="habit" className="mt-16 max-w-[60ch]">
+        <h2 id="habit" className="font-display text-4xl font-semibold">Come back for a few minutes a day</h2>
+        <p className="mt-4 text-lg">
+          Finish three small quests, keep your streak, and solve puzzles made from
+          your own mistakes. You earn points for speaking, not for being perfect.
+        </p>
+      </section>
     </main>
   );
 }

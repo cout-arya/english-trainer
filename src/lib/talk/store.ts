@@ -10,6 +10,8 @@ import { continueTalk, openWithMemory } from "@/lib/ai/talk";
 import { db } from "@/lib/db";
 import { findInterviewer, findType, mainAnswer, type Interviewer, type Planned } from "@/lib/interview/plan";
 import { readFacts } from "@/lib/interview/stories";
+import { sentenceOf } from "@/lib/puzzles/puzzles";
+import { findPuzzle } from "@/lib/puzzles/store";
 import type { Day } from "@/lib/review";
 import { assessWords } from "@/lib/speech/azure";
 import { transcribe } from "@/lib/speech/deepgram";
@@ -390,6 +392,9 @@ export async function spokenText(
   } else if (kind === "story") {
     const story = await db().story.findFirst({ where: { id, userId } });
     text = story ? `${story.situation} ${story.action} ${story.result}` : undefined;
+  } else if (kind === "puzzle") {
+    const puzzle = await findPuzzle(userId, id);
+    text = puzzle ? sentenceOf(puzzle) : undefined;
   } else {
     // The mentor's parts and words are numbered: "talk id.2".
     const [talkId, number] = id.split(".");

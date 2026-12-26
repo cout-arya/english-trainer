@@ -15,6 +15,7 @@ export function Header({ practice = false }: { practice?: boolean }) {
           <>
             <NavLink href="/talk">Talk</NavLink>
             <NavLink href="/interview" also={["/rounds", "/stories", "/questions"]}>Interviews</NavLink>
+            <NavLink href="/quests" also={["/puzzles", "/badges"]}>Quests</NavLink>
             <NavLink href="/reports">Reports</NavLink>
             <NavLink href="/baseline">Baseline</NavLink>
             <NavLink href="/profile">Profile</NavLink>

@@ -251,19 +251,19 @@ describe("an interview", () => {
   it("compares a new try with the first answer, for its own learner only", async () => {
     const id = await start();
     await talks.answerInTalk("asha", id, wav);
-    expect(await store.retryQuestion("asha", id, 0, wav)).toBeNull();
+    expect(await store.retryQuestion("asha", id, 0, wav, "2026-12-26")).toBeNull();
     await talks.finishTalk("asha", id);
     fake.transcript = "I built the payment screen and two hundred people used it";
-    expect(await store.retryQuestion("ravi", id, 0, wav)).toBeNull();
+    expect(await store.retryQuestion("ravi", id, 0, wav, "2026-12-26")).toBeNull();
     // Question 2 was never reached.
-    expect(await store.retryQuestion("asha", id, 1, wav)).toBeNull();
-    await store.retryQuestion("asha", id, 0, wav);
+    expect(await store.retryQuestion("asha", id, 1, wav, "2026-12-26")).toBeNull();
+    await store.retryQuestion("asha", id, 0, wav, "2026-12-26");
     expect(await store.readRetries("asha", id)).toMatchObject([
       { question: 0, transcript: fake.transcript, review: { better: ["You gave the result."], next: "Say it more slowly." } },
     ]);
     expect(await store.readRetries("ravi", id)).toEqual([]);
     fake.transcript = "um yes";
-    await expect(store.retryQuestion("asha", id, 0, wav)).rejects.toThrow("not clear enough");
+    await expect(store.retryQuestion("asha", id, 0, wav, "2026-12-26")).rejects.toThrow("not clear enough");
   });
 });
 

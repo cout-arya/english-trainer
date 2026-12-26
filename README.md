@@ -13,6 +13,10 @@ everyday life first, then get ready for job interviews.
   seconds, to speak with fewer pauses.
 - **My stories** (`/stories`): tell a true story aloud and the app puts it in
   order: situation, action, result.
+- **Quests** (`/quests`): three small things to do each day, a streak with a rest
+  day, a weekly goal, points and badges.
+- **Puzzles** (`/puzzles`): sets of five short puzzles, some made from your own
+  mistakes. The last one is said aloud.
 - **Reports** (`/reports`): every talk and interview is kept with a full report. It marks each
   mistake in grammar, vocabulary and pronunciation, measures fluency and
   confidence, and has an AI mentor who explains it aloud like a lesson.
@@ -115,6 +119,21 @@ Better answers use only facts from your answers, resume and stories. A "…" mar
 place where you should add your own fact. Always check that an answer is true
 before you use it.
 
+## Keep a daily habit
+
+1. Open **Quests** to see today's three quests: speak for 3 minutes, finish 5
+   puzzles, and one that changes every day.
+2. A day counts for your streak when you speak, or finish a set of 5 puzzles. You
+   can miss one day in any 7.
+3. A puzzle you miss comes back the next day, then 3 and 7 days after you get it
+   right.
+4. At the end of a report, **Practise these mistakes as puzzles** uses only that
+   talk or interview.
+
+New puzzles about your mistakes are written by Gemini. Two models then solve each
+one without seeing the answer, and it is used only if both agree. You get points
+for speaking and practising, never for perfect grammar.
+
 ## Free limits
 
 - Gemini: the best models answer about 20 requests a day each. After that the app
@@ -147,8 +166,8 @@ Azure passes when it is correct at least 85% of the time and marks no more than
   progress. Google's access keys are not stored.
 - Your resume is saved without your name, email, phone, links and address, as far
   as the app can find them. Check the saved text.
-- Your talks, interviews, stories, saved resume and answer transcripts are sent to
-  Google Gemini as text. On its free plan, Google may use them to improve its
+- Your talks, interviews, stories, saved resume, answer transcripts and mistakes are
+  sent to Google Gemini as text. On its free plan, Google may use them to improve its
   products.
 - What you say is sent to Deepgram, with its training option switched off.
   Azure checks your pronunciation. Recordings stay in your browser.
@@ -161,7 +180,7 @@ Azure passes when it is correct at least 85% of the time and marks no more than
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Tests scoring, reviews, sign-in and saved progress |
+| `npm test` | Tests scoring, reviews, puzzles, sign-in and saved progress |
 | `npm run test:browser` | Runs the app in Chrome, with and without accounts |
 | `npm run db:setup` | Creates or updates the database tables |
 | `npm run typecheck` | Checks types |
@@ -190,6 +209,10 @@ Azure passes when it is correct at least 85% of the time and marks no more than
 | `src/lib/interview/store.ts` | Saves interviews, new tries and rounds |
 | `src/lib/ai/interview.ts`, `src/lib/ai/review-answers.ts` | The interviewer, and feedback with a fact check |
 | `src/components/interview` | The interview room, rounds and stories |
+| `src/lib/quests` | Quests, streak, points and badges, worked out from each day |
+| `src/lib/activity.ts` | Counts what was done on each day |
+| `src/lib/puzzles` | Puzzles for everyone, puzzles from mistakes, and how a set is chosen |
+| `src/lib/ai/write-puzzles.ts` | Writes new puzzles and checks them |
 | `src/lib/baseline.ts`, `src/lib/baseline-store.ts` | Baseline steps, measures and saving |
 | `src/lib/ai` | Gemini requests, with every reply checked |
 | `src/lib/contacts.ts` | Removes contact details from a resume |

@@ -84,6 +84,7 @@ export async function retryQuestion(
   id: string,
   question: number,
   speech: ArrayBuffer,
+  day: Day,
 ): Promise<{ attemptId: string } | null> {
   const talk = await readTalk(userId, id);
   const planned = talk?.plan?.[question];
@@ -97,7 +98,7 @@ export async function retryQuestion(
   ].filter(Boolean).join("\n");
   const { covered, ...review } = await compareAnswers({ question: planned.text, first: first.text, second: transcript, advice });
   const { id: attemptId } = await db().attempt.create({
-    data: { userId, conversationId: id, question, prompt: planned.text, transcript, ...counted, covered, review },
+    data: { userId, conversationId: id, question, day, prompt: planned.text, transcript, ...counted, covered, review },
   });
   return { attemptId };
 }

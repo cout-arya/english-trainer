@@ -21,7 +21,7 @@ test("a drill is still there after visiting another page", async ({ page }) => {
 
 test("every page fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ["/", "/sign-in", "/privacy", "/sounds", "/sound-test", "/settings", "/questions"]) {
+  for (const path of ["/", "/sign-in", "/privacy", "/sounds", "/sound-test", "/settings", "/questions", "/quests", "/puzzles", "/badges"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(
