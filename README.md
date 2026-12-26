@@ -1,7 +1,19 @@
 # Interview English coach
 
-A website that helps people speak English with confidence. Talk aloud about
-everyday life first, then get ready for job interviews.
+**Talk in interviews like you talk to friends.**
+
+This is not an English course for everyone. It is for college students and working
+professionals who want to do well in interviews and speak easily in normal life.
+It is for you if:
+
+- **English itself makes you nervous.** Start with friendly talk about your day.
+  Nobody corrects you while you speak.
+- **You speak fine with friends, but freeze in interviews.** Practise with a
+  friendly, a strict and a technical interviewer, then try any answer again.
+- **You know your work, but get nervous explaining it in English.** Answer spoken
+  questions about your own resume and projects.
+
+## What is inside
 
 - **Talk** (`/talk`): a spoken conversation with an AI partner about simple
   topics, with help when you are stuck.
