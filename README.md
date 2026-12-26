@@ -15,6 +15,9 @@ It is for you if:
 
 ## What is inside
 
+- **Today** (`/today`): starts a talk with one tap. It shows three small quests for
+  the day, a streak with a rest day, a weekly goal, and the days left until your
+  interview.
 - **Talk** (`/talk`): a spoken conversation with an AI partner about simple
   topics, with help when you are stuck.
 - **Interviews** (`/interview`): a spoken interview with an AI interviewer who
@@ -25,13 +28,14 @@ It is for you if:
   seconds, to speak with fewer pauses.
 - **My stories** (`/stories`): tell a true story aloud and the app puts it in
   order: situation, action, result.
-- **Quests** (`/quests`): three small things to do each day, a streak with a rest
-  day, a weekly goal, points and badges.
 - **Puzzles** (`/puzzles`): sets of five short puzzles, some made from your own
   mistakes. The last one is said aloud.
-- **Reports** (`/reports`): every talk and interview is kept with a full report. It marks each
-  mistake in grammar, vocabulary and pronunciation, measures fluency and
-  confidence, and has an AI mentor who explains it aloud like a lesson.
+- **Progress** (`/progress`): how your pauses, fillers, speed and mistakes have
+  changed since you began, what to work on next, points and badges.
+- **Reports** (`/reports`): every talk and interview is kept with a report. The top
+  shows what to change first. Below it, you open what you want to study: grammar,
+  vocabulary, pronunciation, confidence or the whole talk. An AI mentor explains
+  it aloud like a lesson.
 - **Questions** (`/questions`, under Interviews): 60 interview questions, plus
   questions written from your resume and target job.
 - **Baseline test** (`/baseline`): four short recordings that give five starting
@@ -115,7 +119,8 @@ After an update that changes the database, run `npm run db:setup` again.
 3. Stuck? Press **Help me start** for two ways to begin.
 4. Press **End the talk**. The report takes about 10 to 20 seconds, and more on a
    slow connection.
-5. Press **Listen to my mentor**, then use the numbers to find each mistake.
+5. Read what to change first, or press **Listen to Kavya**, the AI mentor. Then
+   open one part of the report at a time.
 
 Headphones help, because the microphone cannot then hear your partner.
 
@@ -133,14 +138,16 @@ before you use it.
 
 ## Keep a daily habit
 
-1. Open **Quests** to see today's three quests: speak for 3 minutes, finish 5
-   puzzles, and one that changes every day.
+1. Open **Today** to see three quests: speak for 3 minutes, finish 5 puzzles, and
+   one that changes every day.
 2. A day counts for your streak when you speak, or finish a set of 5 puzzles. You
    can miss one day in any 7.
 3. A puzzle you miss comes back the next day, then 3 and 7 days after you get it
    right.
 4. At the end of a report, **Practise these mistakes as puzzles** uses only that
    talk or interview.
+5. Add your interview date in **Profile > My goal**. Today then says how many
+   practice interviews to do, and when to rest.
 
 New puzzles about your mistakes are written by Gemini. Two models then solve each
 one without seeing the answer, and it is used only if both agree. You get points
@@ -222,6 +229,9 @@ Azure passes when it is correct at least 85% of the time and marks no more than
 | `src/lib/ai/interview.ts`, `src/lib/ai/review-answers.ts` | The interviewer, and feedback with a fact check |
 | `src/components/interview` | The interview room, rounds and stories |
 | `src/lib/quests` | Quests, streak, points and badges, worked out from each day |
+| `src/lib/interview/countdown.ts`, `src/lib/today-store.ts` | Days until the interview, and what to do now |
+| `src/lib/trends.ts`, `src/lib/trends-store.ts` | Speaking numbers over time, and what to work on next |
+| `src/components/look`, `src/app/globals.css` | The drawing, colours, typefaces and page tops |
 | `src/lib/activity.ts` | Counts what was done on each day |
 | `src/lib/puzzles` | Puzzles for everyone, puzzles from mistakes, and how a set is chosen |
 | `src/lib/ai/write-puzzles.ts` | Writes new puzzles and checks them |

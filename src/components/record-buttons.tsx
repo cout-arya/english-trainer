@@ -20,7 +20,7 @@ export function RecordButtons({
     <div>
       {phase === "recording" && (
         <p className="mb-4 text-lg">
-          <span role="timer" className="font-display text-4xl font-semibold tabular-nums">{clock(countdown ? secondsLeft : seconds)}</span>
+          <span role="timer" className="font-display text-4xl font-bold tabular-nums">{clock(countdown ? secondsLeft : seconds)}</span>
           {countdown && <span className="ml-3 text-soft">left</span>}
         </p>
       )}

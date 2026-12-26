@@ -6,7 +6,9 @@ import type { Planned } from "@/lib/interview/plan";
 import { ANSWER_FRAMES, TYPE_NAMES } from "@/lib/questions";
 import type { TalkTurn } from "@/lib/talk/topics";
 import { clock } from "../clock";
+import { Band } from "../look/band";
 import { Lines } from "../talk/lines";
+import { Speaker } from "../talk/speaker";
 import { useSpokenTurns, type Phase } from "../talk/use-spoken-turns";
 
 /** People think longer in the middle of an interview answer than in a chat. */
@@ -79,101 +81,98 @@ export function InterviewRoom({
 
   return (
     <section aria-label={`Interview with ${interviewer}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1">
-        <h1 className="font-display text-2xl font-semibold">{title}</h1>
-        <p className="text-soft" data-testid="progress">Question {at + 1} of {plan.length}, {TYPE_NAMES[type]}</p>
-      </div>
-      <div aria-hidden className="mt-3 flex gap-1.5">
-        {plan.map((_, i) => <div key={i} className={`h-1.5 grow rounded-full ${i < at || over ? "bg-ink" : i === at ? "bg-live" : "bg-tint"}`} />)}
-      </div>
-
-      <div className="mt-9 flex items-center gap-5">
-        <span
-          aria-hidden
-          data-phase={phase}
-          className="talk-face grid size-20 shrink-0 place-items-center rounded-full bg-ink font-display text-3xl font-semibold text-white"
-        >
-          {interviewer.replace("Mr. ", "")[0]}
-        </span>
-        <div>
-          <p className="text-lg"><strong>{interviewer}</strong>, {role}</p>
-          <p role="status" className="text-lg text-soft">{status[phase]}</p>
+      <Band tone="interview" className="pb-10 pt-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1">
+          <h1 className="font-display text-2xl font-extrabold">{title}</h1>
+          <p className="font-semibold" data-testid="progress">Question {at + 1} of {plan.length}, {TYPE_NAMES[type]}</p>
         </div>
-      </div>
+        <div aria-hidden className="mt-3 flex gap-1.5">
+          {plan.map((_, i) => <div key={i} className={`h-1.5 grow rounded-full ${i < at || over ? "bg-ink" : i === at ? "bg-white" : "bg-ink/20"}`} />)}
+        </div>
 
-      {hidden && !over ? (
-        <p className="mt-7 max-w-[50ch] text-lg text-soft">
-          The question is hidden, as in a real interview. Missed it? Say
-          &ldquo;Sorry, could you repeat that?&rdquo;
-        </p>
-      ) : (
-        <p data-testid="partner-line" className="mt-7 max-w-[38ch] font-display text-[clamp(1.5rem,3.6vw,2.25rem)] font-semibold leading-[1.3]">
-          {line.text}
-        </p>
-      )}
+        <Speaker
+          initial={interviewer.replace("Mr. ", "")[0]}
+          name={<><strong>{interviewer}</strong>, {role}</>}
+          status={status[phase]}
+          phase={phase}
+        >
+          {hidden && !over ? (
+            <p className="max-w-[50ch] text-lg text-soft">
+              The question is hidden, as in a real interview. Missed it? Say
+              &ldquo;Sorry, could you repeat that?&rdquo;
+            </p>
+          ) : (
+            <p data-testid="partner-line" className="font-display text-[clamp(1.5rem,3.4vw,2.125rem)] font-bold leading-[1.25]">
+              {line.text}
+            </p>
+          )}
+        </Speaker>
+      </Band>
 
-      {phase === "listening" && <AnswerClock key={line.id} />}
+      <Band className="py-8">
+        {phase === "listening" && <AnswerClock key={line.id} />}
 
-      {help && !over && (
-        <div className="mt-6 max-w-[62ch] rounded-md bg-tint px-5 py-4 text-lg" data-testid="help">
-          <p className="font-bold">A simple order to follow:</p>
-          <ol className="mt-1 list-decimal pl-6">
-            {ANSWER_FRAMES[type].map((part) => <li key={part}>{part}</li>)}
-          </ol>
-          {type === "behavioural" && stories.length > 0 && (
-            <p className="mt-3"><strong>Your stories:</strong> {stories.join(", ")}.</p>
+        {help && !over && (
+          <div className="mb-7 max-w-[62ch] rounded-md bg-tint px-5 py-4 text-lg" data-testid="help">
+            <p className="font-bold">A simple order to follow:</p>
+            <ol className="mt-1 list-decimal pl-6">
+              {ANSWER_FRAMES[type].map((part) => <li key={part}>{part}</li>)}
+            </ol>
+            {type === "behavioural" && stories.length > 0 && (
+              <p className="mt-3"><strong>Your stories:</strong> {stories.join(", ")}.</p>
+            )}
+          </div>
+        )}
+
+        {error && <p role="alert" className="mb-6 max-w-[55ch] text-lg font-bold">{error}</p>}
+
+        <div className="flex flex-wrap items-center gap-3">
+          {over ? (
+            <button type="button" className="btn bg-ink disabled:opacity-60" onClick={end} disabled={ending}>
+              {ending ? "Opening your report" : "See my report"}
+            </button>
+          ) : phase === "listening" ? (
+            <button type="button" className="btn bg-esh" onClick={talk.finish}>I&rsquo;m done</button>
+          ) : sendAgain ? (
+            <>
+              <button type="button" className="btn bg-ink" onClick={sendAgain}>Send it again</button>
+              <button type="button" className="btn-quiet" onClick={talk.speak}>Say it again</button>
+            </>
+          ) : (
+            <button type="button" className="btn bg-ink disabled:opacity-60" onClick={talk.speak} disabled={phase === "sending" || ending}>
+              Answer
+            </button>
+          )}
+          {!over && !help && phase !== "sending" && (
+            <button type="button" className="btn-quiet" onClick={talk.askForHelp}>Help me answer</button>
+          )}
+          {!over && phase === "ready" && (
+            <button type="button" className="btn-quiet" onClick={talk.hearAgain} disabled={ending}>Hear it again</button>
+          )}
+          {!over && (
+            <button type="button" className="btn-quiet disabled:opacity-60" onClick={end} disabled={ending || phase === "sending"}>
+              {ending ? "Opening your report" : "End interview"}
+            </button>
           )}
         </div>
-      )}
 
-      {error && <p role="alert" className="mt-6 max-w-[55ch] text-lg font-bold">{error}</p>}
+        <div className="mt-7 grid max-w-[60ch] gap-3">
+          <Option checked={auto} onChange={talk.changeAuto}>
+            Open the microphone by itself after each question, and close it when I
+            stop for 4 seconds.
+          </Option>
+          <Option checked={hidden} onChange={hideText}>
+            Hide the questions, so I practise listening.
+          </Option>
+        </div>
 
-      <div className="mt-8 flex flex-wrap items-center gap-3">
-        {over ? (
-          <button type="button" className="btn bg-ink disabled:opacity-60" onClick={end} disabled={ending}>
-            {ending ? "Opening your report" : "See my report"}
-          </button>
-        ) : phase === "listening" ? (
-          <button type="button" className="btn bg-esh" onClick={talk.finish}>I&rsquo;m done</button>
-        ) : sendAgain ? (
-          <>
-            <button type="button" className="btn bg-ink" onClick={sendAgain}>Send it again</button>
-            <button type="button" className="btn-quiet" onClick={talk.speak}>Say it again</button>
-          </>
-        ) : (
-          <button type="button" className="btn bg-ink disabled:opacity-60" onClick={talk.speak} disabled={phase === "sending" || ending}>
-            Answer
-          </button>
+        {hasAnswered && (
+          <details className="mt-10 max-w-[65ch] border-t border-line pt-5">
+            <summary className="cursor-pointer text-lg font-bold">What we said so far</summary>
+            <Lines turns={turns} partner={interviewer} />
+          </details>
         )}
-        {!over && !help && phase !== "sending" && (
-          <button type="button" className="btn-quiet" onClick={talk.askForHelp}>Help me answer</button>
-        )}
-        {!over && phase === "ready" && (
-          <button type="button" className="btn-quiet" onClick={talk.hearAgain} disabled={ending}>Hear it again</button>
-        )}
-        {!over && (
-          <button type="button" className="btn-quiet disabled:opacity-60" onClick={end} disabled={ending || phase === "sending"}>
-            {ending ? "Opening your report" : "End interview"}
-          </button>
-        )}
-      </div>
-
-      <div className="mt-7 grid max-w-[60ch] gap-3">
-        <Option checked={auto} onChange={talk.changeAuto}>
-          Open the microphone by itself after each question, and close it when I
-          stop for 4 seconds.
-        </Option>
-        <Option checked={hidden} onChange={hideText}>
-          Hide the questions, so I practise listening.
-        </Option>
-      </div>
-
-      {hasAnswered && (
-        <details className="mt-10 max-w-[65ch] border-t border-line pt-5">
-          <summary className="cursor-pointer text-lg font-bold">What we said so far</summary>
-          <Lines turns={turns} partner={interviewer} />
-        </details>
-      )}
+      </Band>
     </section>
   );
 }
@@ -196,7 +195,7 @@ function AnswerClock() {
     return () => clearInterval(timer);
   }, []);
   return (
-    <p className="mt-6 text-lg">
+    <p className="mb-6 text-lg">
       <span role="timer" className="font-bold tabular-nums">{clock(seconds)}</span>{" "}
       <span className="text-soft">Most good answers take 60 to 90 seconds.</span>
     </p>

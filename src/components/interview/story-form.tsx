@@ -10,6 +10,7 @@ import type { Theme } from "@/lib/interview/themes";
 import { TURN_MS } from "@/lib/talk/topics";
 import { SubmitButton } from "../account/submit-button";
 import { describe, Field } from "../form";
+import { Band } from "../look/band";
 import { RecordButtons } from "../record-buttons";
 import { check } from "../request";
 import { useTimedAnswer } from "../use-timed-answer";
@@ -51,46 +52,50 @@ export function StoryForm({ theme, story }: { theme: Theme; story: Story | null 
 
   return (
     <>
-      <p className="text-soft">{theme.question}</p>
-      <h1 className="mt-1 font-display text-5xl font-semibold">{theme.name}</h1>
+      <Band tone="interview" className="py-9">
+        <p className="font-semibold">{theme.question}</p>
+        <h1 className="mt-1 font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05]">{theme.name}</h1>
+      </Band>
 
-      <section aria-label="Tell your story" className="mt-7">
-        <p className="mb-5 max-w-[60ch] text-lg">
-          {story ? "Tell it again to replace the text below, or change the text yourself." : `Tell it in your own way, for up to 2 minutes. Mistakes are fine. ${theme.hint}`}
-        </p>
-        <RecordButtons answer={answer} start={started ? "Tell it again" : "Tell my story"} sending="Putting your story in order." />
-        {!open && answer.phase === "ready" && (
-          <button type="button" className="mt-4 min-h-11 underline underline-offset-4" onClick={() => setOpen(true)}>I&rsquo;d rather type it</button>
-        )}
-      </section>
-
-      {open && (
-        <form action={send} className="mt-10 grid gap-7 border-t border-line pt-8">
-          <input type="hidden" name="theme" value={theme.id} />
-          {story && <input type="hidden" name="id" value={story.id} />}
-          {missing !== null && (
-            <p role="status" className="max-w-[60ch] border-l-4 border-ink pl-5 text-lg">
-              Your story is in order. Check that every part is true.
-              {missing && <> <strong>One thing to add:</strong> {missing}</>}
-            </p>
+      <Band className="py-9">
+        <section aria-label="Tell your story">
+          <p className="mb-5 max-w-[60ch] text-lg">
+            {story ? "Tell it again to replace the text below, or change the text yourself." : `Tell it in your own way, for up to 2 minutes. Mistakes are fine. ${theme.hint}`}
+          </p>
+          <RecordButtons answer={answer} start={started ? "Tell it again" : "Tell my story"} sending="Putting your story in order." />
+          {!open && answer.phase === "ready" && (
+            <button type="button" className="mt-4 min-h-11 underline underline-offset-4" onClick={() => setOpen(true)}>I&rsquo;d rather type it</button>
           )}
-          <Field id="title" label="Name of the story" error={errors.title}>
-            <input {...describe("title", false, errors.title)} value={parts.title} onChange={set("title")} maxLength={100} autoComplete="off" className="field" />
-          </Field>
-          {FIELDS.map(({ id, label, hint, rows }) => (
-            <Field key={id} id={id} label={label} hint={hint} error={errors[id]}>
-              <textarea {...describe(id, true, errors[id])} value={parts[id]} onChange={set(id)} rows={rows} className="field" />
+        </section>
+
+        {open && (
+          <form action={send} className="mt-10 grid gap-7 border-t border-line pt-8">
+            <input type="hidden" name="theme" value={theme.id} />
+            {story && <input type="hidden" name="id" value={story.id} />}
+            {missing !== null && (
+              <p role="status" className="max-w-[60ch] border-l-4 border-ink pl-5 text-lg">
+                Your story is in order. Check that every part is true.
+                {missing && <> <strong>One thing to add:</strong> {missing}</>}
+              </p>
+            )}
+            <Field id="title" label="Name of the story" error={errors.title}>
+              <input {...describe("title", false, errors.title)} value={parts.title} onChange={set("title")} maxLength={100} autoComplete="off" className="field" />
             </Field>
-          ))}
-          <div>
-            <div className="flex flex-wrap gap-3">
-              <SubmitButton className="btn bg-ink" waiting="Saving">Save my story</SubmitButton>
-              <Link href="/stories" className="btn-quiet inline-flex items-center">Cancel</Link>
+            {FIELDS.map(({ id, label, hint, rows }) => (
+              <Field key={id} id={id} label={label} hint={hint} error={errors[id]}>
+                <textarea {...describe(id, true, errors[id])} value={parts[id]} onChange={set(id)} rows={rows} className="field" />
+              </Field>
+            ))}
+            <div>
+              <div className="flex flex-wrap gap-3">
+                <SubmitButton className="btn bg-ink" waiting="Saving">Save my story</SubmitButton>
+                <Link href="/stories" className="btn-quiet inline-flex items-center">Cancel</Link>
+              </div>
+              {state.error && <p role="alert" className="mt-3 font-bold">{state.error}</p>}
             </div>
-            {state.error && <p role="alert" className="mt-3 font-bold">{state.error}</p>}
-          </div>
-        </form>
-      )}
+          </form>
+        )}
+      </Band>
     </>
   );
 }

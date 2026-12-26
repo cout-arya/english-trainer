@@ -13,7 +13,7 @@ export function Choice({ puzzle, onAnswer }: { puzzle: ChoicePuzzle; onAnswer: (
       }}
     >
       {puzzle.text && (
-        <p className="mt-5 max-w-[34ch] font-display text-3xl font-semibold leading-snug">
+        <p className="mt-5 max-w-[34ch] font-display text-3xl font-bold leading-snug">
           <span aria-hidden>{puzzle.text.replace("___", "______")}</span>
           <span className="sr-only">{puzzle.text.replace("___", "(gap)")}</span>
         </p>

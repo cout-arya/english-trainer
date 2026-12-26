@@ -104,8 +104,11 @@ const interview: Quest = {
   measure: (f) => f.interview,
 };
 
+/** The topic of a day that asks for one. */
+const topicOn = (day: Day) => TOPICS[Math.floor(dayNumber(day) / 6) % TOPICS.length];
+
 const topicOf = (day: Day): Quest => {
-  const topic = TOPICS[Math.floor(dayNumber(day) / 6) % TOPICS.length];
+  const topic = topicOn(day);
   return {
     id: "topic",
     name: `Talk about: ${topic.name}`,
@@ -126,6 +129,9 @@ const THIRD = [useWord, () => long, useWord, () => interview, useWord, topicOf];
  * finished can always be counted again. Changing them changes past points.
  */
 export const questsFor = (day: Day): Quest[] => [speak, solve, THIRD[dayNumber(day) % THIRD.length](day)];
+
+/** The topic that today's third quest asks for, if it asks for one. */
+export const askedTopic = (day: Day) => (questsFor(day)[2].id === "topic" ? topicOn(day) : null);
 
 export const isWordDay = (day: Day) => dayNumber(day) % 2 === 0;
 

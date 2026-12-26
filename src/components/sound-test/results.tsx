@@ -91,7 +91,7 @@ export function Results({ recordings }: { recordings: Recordings }) {
 
   return (
     <section aria-labelledby="results" className="mt-16 border-t-2 border-ink pt-8">
-      <h2 id="results" className="font-display text-3xl font-semibold">
+      <h2 id="results" className="font-display text-3xl font-bold">
         Results
       </h2>
       <p className="mt-3 max-w-[60ch] text-lg" data-testid="verdict">

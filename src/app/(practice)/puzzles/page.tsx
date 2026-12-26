@@ -3,6 +3,7 @@ import Link from "next/link";
 import { after } from "next/server";
 import { Suspense } from "react";
 import { NeedsAccount } from "@/components/account/needs-account";
+import { Band } from "@/components/look/band";
 import { PuzzleSet } from "@/components/puzzles/puzzle-set";
 import { requireUser } from "@/lib/accounts/user";
 import { makePuzzles, openSet } from "@/lib/puzzles/store";
@@ -16,11 +17,13 @@ export const metadata: Metadata = {
 
 export default function Page({ searchParams }: PageProps<"/puzzles">) {
   return (
-    <main className="mx-auto w-full max-w-4xl px-5 pb-24 pt-10 sm:px-8">
-      <h1 className="font-display text-2xl font-semibold">Puzzles</h1>
-      <Suspense fallback={<p className="mt-6 text-lg">Choosing your puzzles.</p>}>
-        <Puzzles searchParams={searchParams} />
-      </Suspense>
+    <main>
+      <Band tone="friend" className="py-5"><h1 className="font-display text-3xl font-extrabold">Puzzles</h1></Band>
+      <Band className="pb-12 pt-4">
+        <Suspense fallback={<p className="mt-6 text-lg">Choosing your puzzles.</p>}>
+          <Puzzles searchParams={searchParams} />
+        </Suspense>
+      </Band>
     </main>
   );
 }
@@ -37,8 +40,8 @@ async function Puzzles({ searchParams }: Pick<PageProps<"/puzzles">, "searchPara
     return (
       <div className="mt-6 text-lg">
         <p>{talkId ? "There are no more puzzles from this report today." : "You have done every puzzle for today."}</p>
-        <Link href={talkId ? "/puzzles" : "/quests"} className="btn mt-6 inline-flex items-center bg-ink">
-          {talkId ? "Do other puzzles" : "Back to quests"}
+        <Link href={talkId ? "/puzzles" : "/today"} className="btn mt-6 inline-flex items-center bg-ink">
+          {talkId ? "Do other puzzles" : "Back to today"}
         </Link>
       </div>
     );

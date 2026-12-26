@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource/atkinson-hyperlegible/400.css";
-import "@fontsource/atkinson-hyperlegible/700.css";
+import "@fontsource-variable/gabarito";
+import "@fontsource-variable/nunito-sans";
 import "./globals.css";
 
 export const metadata: Metadata = {

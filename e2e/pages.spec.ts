@@ -13,15 +13,15 @@ test("a drill is still there after visiting another page", async ({ page }) => {
   await page.goto("/sounds");
   await page.getByRole("button", { name: "Skip" }).click();
   await expect(page.getByTestId("drill")).toHaveText("session storage");
-  await page.getByRole("link", { name: "Settings" }).click();
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await page.getByRole("link", { name: "Profile and settings" }).click();
+  await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
   await page.goBack();
   await expect(page.getByTestId("drill")).toHaveText("session storage");
 });
 
 test("every page fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ["/", "/sign-in", "/privacy", "/sounds", "/sound-test", "/settings", "/questions", "/quests", "/puzzles", "/badges"]) {
+  for (const path of ["/", "/sign-in", "/privacy", "/sounds", "/sound-test", "/settings", "/profile", "/welcome", "/questions", "/today", "/progress", "/puzzles", "/badges"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(

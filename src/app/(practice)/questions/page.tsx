@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { NeedsAccount } from "@/components/account/needs-account";
-import { SectionNav } from "@/components/interview/section-nav";
+import { Band, PageHead } from "@/components/look/band";
 import { QuestionBank } from "@/components/questions/question-bank";
+import { InterviewNav } from "@/components/shell/section-nav";
 import { requireUser } from "@/lib/accounts/user";
 import { readQuestions } from "@/lib/profile";
 
@@ -10,12 +11,14 @@ export const metadata: Metadata = { title: "Questions" };
 
 export default function Page({ searchParams }: PageProps<"/questions">) {
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-10 sm:px-8">
-      <h1 className="font-display text-5xl font-semibold">Questions</h1>
-      <SectionNav />
-      <Suspense fallback={<p className="mt-6 text-lg">Opening your questions.</p>}>
-        <Bank searchParams={searchParams} />
-      </Suspense>
+    <main>
+      <PageHead title="Questions" tone="interview">Choose one and practise it in three timed rounds.</PageHead>
+      <Band className="pb-12 pt-7">
+        <InterviewNav />
+        <Suspense fallback={<p className="mt-7 text-lg">Opening your questions.</p>}>
+          <Bank searchParams={searchParams} />
+        </Suspense>
+      </Band>
     </main>
   );
 }

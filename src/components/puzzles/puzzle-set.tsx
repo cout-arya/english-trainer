@@ -81,7 +81,7 @@ export function PuzzleSet({ puzzles, spare, canSpeak }: Props) {
     <div className="mt-4">
       <p className="mb-2 text-soft" data-testid="place">Puzzle {at + 1} of {list.length}</p>
       <Bar done={results.length} target={list.length} label="Puzzles done" />
-      <h2 ref={heading} tabIndex={-1} className="mt-8 font-display text-4xl font-semibold outline-none">{puzzle.title}</h2>
+      <h2 ref={heading} tabIndex={-1} className="mt-8 font-display text-4xl font-bold outline-none">{puzzle.title}</h2>
       {puzzle.own && <p className="mt-2 font-bold">Made from your own mistake</p>}
 
       {result ? (
@@ -113,7 +113,7 @@ function Feedback({ puzzle, right, last, onNext }: { puzzle: Puzzle; right: bool
     <div>
       <div role="status" className="mt-6 rounded-md bg-tint px-6 py-5">
         <p className="text-xl font-bold">{right ? "Yes, that’s right." : "Not this time. Here is the answer."}</p>
-        <p className="mt-3 max-w-[40ch] font-display text-3xl font-semibold leading-snug" data-testid="answer">
+        <p className="mt-3 max-w-[40ch] font-display text-3xl font-bold leading-snug" data-testid="answer">
           {isMeaning && puzzle.kind === "choice" ? `${puzzle.text}: ${puzzle.answer}` : sentenceOf(puzzle)}
         </p>
         <p className="mt-3 max-w-[60ch] text-lg">{puzzle.why}</p>
@@ -142,7 +142,7 @@ function Finished({
   const back = results.filter((r) => !r.right);
   return (
     <div className="mt-6">
-      <h2 ref={heading} tabIndex={-1} className="font-display text-5xl font-semibold outline-none">
+      <h2 ref={heading} tabIndex={-1} className="font-display text-5xl font-bold outline-none">
         {results.length ? `${right} of ${results.length} right` : "Nothing left in this set"}
       </h2>
       {results.length > 0 && <p className="mt-4 text-xl">You earned {results.length * POINTS.puzzle} points. Wrong answers count too, because you practised.</p>}
@@ -167,7 +167,7 @@ function Finished({
           <button type="button" className="btn bg-ink disabled:opacity-60" disabled={opening} onClick={() => start(() => router.refresh())}>
             {opening ? "Choosing" : "More puzzles"}
           </button>
-          <Link href="/quests" className="btn-quiet inline-flex items-center">Back to quests</Link>
+          <Link href="/today" className="btn-quiet inline-flex items-center">Back to today</Link>
         </div>
       )}
     </div>

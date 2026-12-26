@@ -8,7 +8,7 @@ export default function PracticeLayout({ children }: { children: ReactNode }) {
     <>
       <Header practice />
       {children}
-      <Footer />
+      <Footer practice />
       <RememberZone />
     </>
   );

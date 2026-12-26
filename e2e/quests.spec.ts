@@ -41,20 +41,22 @@ test("a set of puzzles uses the learner's own mistake, and finishes a quest", as
   await query(`INSERT INTO "turn" ("id","conversationId","position","speaker","text","speechMs","words") VALUES ('diyas-turn','diyas-talk',1,'learner','He go to market',200000,300)`);
   await query(`INSERT INTO "correction" ("id","userId","conversationId","said","better","rule","reason") VALUES ('cdiyasmistake01','diya','diyas-talk','He go to market','He goes to the market','he, she, it','Add -es after he.')`);
 
-  await page.goto("/talk");
-  await expect(page.getByText(`${questsDone(before)} of 3 quests done today`)).toBeVisible();
-  await page.getByRole("link", { name: "See today’s quests" }).click();
+  // Pages that were visited before stay in the document, so only the one on screen is searched.
+  const main = page.getByRole("main");
+  await page.goto("/today");
+  await expect(page.getByRole("heading", { name: `Today’s plan: ${questsDone(before)} of 3 done` })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Say it the better way" })).toContainText("He goes to the market");
   await expect(page.getByRole("heading", { name: "1 day in a row" })).toBeVisible();
   const points = page.getByTestId("points");
   await expect(points).toHaveText(`${pointsOf(before)} points so far`);
   await expect(page.getByRole("listitem").filter({ hasText: "Speak for 3 minutes" })).toContainText("Done, 20 points");
   await expect(page.getByRole("listitem").filter({ hasText: "Finish 5 puzzles" })).toContainText("0 of 5 puzzles");
-  await picture(page, "quests");
+  await picture(page, "today-plan");
 
   await page.getByRole("link", { name: "Start puzzles" }).click();
   await place(page, "Puzzle 1 of 5");
   await expect(page.getByText("Made from your own mistake", { exact: true })).toBeVisible();
-  await expect(page.getByText("He go to market")).toBeVisible();
+  await expect(main.getByText("He go to market")).toBeVisible();
   await build(page, "He goes to the");
   // A word can be put back.
   await page.getByTestId("sentence").getByRole("button", { name: "the" }).click();
@@ -98,7 +100,7 @@ test("a set of puzzles uses the learner's own mistake, and finishes a quest", as
   // The stand-in always hears a sentence about a shopping app, so this is not right.
   await place(page, "Puzzle 5 of 5");
   await page.getByRole("button", { name: "Show me the sentence" }).click();
-  await expect(page.getByText("He goes to the market")).toBeVisible();
+  await expect(main.getByText("He goes to the market")).toBeVisible();
   await page.getByRole("button", { name: "Speak", exact: true }).click();
   await page.waitForTimeout(1200);
   await page.getByRole("button", { name: "I’m done" }).click();
@@ -115,12 +117,13 @@ test("a set of puzzles uses the learner's own mistake, and finishes a quest", as
   // The next set has none of today's puzzles.
   await page.getByRole("button", { name: "More puzzles" }).click();
   await place(page, "Puzzle 1 of 5");
-  await expect(page.getByText("He go to market")).toBeHidden();
+  await expect(main.getByText("He go to market")).toBeHidden();
   await expect(page.getByText(SLIPS[0].said)).toBeVisible();
 
-  await page.getByRole("link", { name: "Quests" }).click();
+  await page.getByRole("link", { name: "Today", exact: true }).click();
   await expect(points).toHaveText(`${pointsOf(after)} points so far`);
   await expect(page.getByRole("listitem").filter({ hasText: "Finish 5 puzzles" })).toContainText("Done, 20 points");
+  await page.getByRole("link", { name: "Progress", exact: true }).click();
   await page.getByRole("link", { name: /See all badges/ }).click();
   const earned = page.getByRole("region", { name: /earned/ });
   await expect(earned).toContainText("First words");

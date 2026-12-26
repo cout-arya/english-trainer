@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { signInWithGoogle } from "@/app/actions";
 import { SubmitButton } from "@/components/account/submit-button";
+import { Band, PageHead } from "@/components/look/band";
 import { accountsReady, missingSettings } from "@/lib/accounts/settings";
 import { getUser } from "@/lib/accounts/user";
 
@@ -17,11 +18,13 @@ const PROBLEMS: Record<string, string> = {
 
 export default function SignIn({ searchParams }: PageProps<"/sign-in">) {
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-16 sm:px-8">
-      <h1 className="font-display text-5xl font-semibold">Sign in</h1>
-      <Suspense fallback={<p className="mt-6 text-lg">Checking your account.</p>}>
-        <Form searchParams={searchParams} />
-      </Suspense>
+    <main>
+      <PageHead title="Sign in" tone="friend" />
+      <Band className="pb-16 pt-4">
+        <Suspense fallback={<p className="mt-6 text-lg">Checking your account.</p>}>
+          <Form searchParams={searchParams} />
+        </Suspense>
+      </Band>
     </main>
   );
 }

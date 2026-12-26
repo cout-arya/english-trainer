@@ -5,7 +5,7 @@ export function Stronger({ text, src }: { text: string; src: string }) {
   if (!text) return null;
   return (
     <>
-      <div className="mt-4 max-w-[65ch] rounded-md bg-tint px-5 py-4 text-lg">
+      <div className="mt-4 max-w-[65ch] rounded-md bg-white px-5 py-4 text-lg">
         <p className="font-bold">A stronger answer</p>
         <p className="mt-1">{text}</p>
         {text.includes("…") && (

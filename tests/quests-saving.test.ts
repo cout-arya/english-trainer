@@ -174,3 +174,50 @@ describe("writing new puzzles", () => {
     expect(await puzzles.makePuzzles("asha")).toBe(1);
   });
 });
+
+describe("the Today and Progress pages", () => {
+  it("counts recent interviews of this learner until the interview date", async () => {
+    const { readCountdown } = await import("@/lib/today-store");
+    await db().profile.create({ data: { userId: "asha", targetRole: "Developer", interviewDate: "2027-01-06", dailyMinutes: 20, fillerWords: [] } });
+    const interview = { kind: "interview", topic: "hr" };
+    await talk("asha", "2026-12-21", [turn(0, "Yes", 9_000)], interview);
+    await talk("asha", "2026-12-20", [turn(0, "Too long ago", 9_000)], interview);
+    await talk("asha", DAY, [turn(0, "Nobody answered", 0, "partner")], interview);
+    await talk("asha", DAY, [turn(0, "A friendly talk", 9_000)]);
+    await talk("ravi", DAY, [turn(0, "Not hers", 9_000)], interview);
+    expect(await readCountdown("asha", DAY)).toMatchObject({ days: 10, goal: { target: 2, done: 1 } });
+    expect(await readCountdown("ravi", DAY)).toMatchObject({ days: null, goal: null });
+  });
+
+  it("suggests the last partner, and the topic asked for today or the one talked about least", async () => {
+    const { suggestTalk } = await import("@/lib/today-store");
+    const { askedTopic } = await import("@/lib/quests/quests");
+    const { TOPICS, PARTNERS } = await import("@/lib/talk/topics");
+    const free = ["2026-12-27", "2026-12-28", "2026-12-29"].find((day) => !askedTopic(day))!;
+    expect(await suggestTalk("asha", free)).toEqual({ partner: PARTNERS[0], topic: TOPICS[0] });
+    await talk("asha", DAY, [], { topic: TOPICS[0].id, partner: PARTNERS[1].id });
+    expect(await suggestTalk("asha", free)).toEqual({ partner: PARTNERS[1], topic: TOPICS[1] });
+    const asked = Array.from({ length: 12 }, (_, i) => `2026-12-${10 + i}`).find((day) => askedTopic(day))!;
+    expect((await suggestTalk("asha", asked)).topic).toEqual(askedTopic(asked));
+  });
+
+  it("adds up each talk for the charts, oldest first, without short ones", async () => {
+    const { readSpoken, readStart } = await import("@/lib/trends-store");
+    const at = (hour: number) => ({ startedAt: new Date(Date.UTC(2026, 11, 27, hour)) });
+    const { id } = await talk("asha", DAY, [turn(0, "Hi", 0, "partner"), turn(1, "a", 20_000), turn(2, "b", 10_000)], { ...at(9), report: {} });
+    await correct("asha", { conversationId: id });
+    await talk("asha", DAY, [turn(0, "a", 16_000)], { ...at(8), kind: "interview", topic: "hr" });
+    await talk("asha", DAY, [turn(0, "short", 5_000)], at(7));
+    await talk("ravi", DAY, [turn(0, "Not hers", 50_000)], at(10));
+    const spoken = await readSpoken("asha");
+    expect(spoken).toEqual([
+      expect.objectContaining({ name: expect.stringMatching(/^Interview: /), speechMs: 16_000, words: 5, mistakes: null }),
+      { id, day: DAY, name: "Food", speechMs: 30_000, words: 10, longPauses: 0, fillers: 0, repeats: 0, mistakes: 1 },
+    ]);
+
+    expect(await readStart("asha")).toBeNull();
+    const answer = { userId: "asha", prompt: "q", transcript: "a", speechMs: 30_000, words: 50, longPauses: 1, fillers: 2, repeats: 0, covered: true };
+    await db().baseline.create({ data: { userId: "asha", finishedAt: new Date("2026-12-20T10:00:00Z"), attempts: { create: [{ ...answer, step: "1" }, { ...answer, step: "2" }, { ...answer, step: "passage", covered: null }] } } });
+    expect(await readStart("asha")).toMatchObject({ day: "2026-12-20", speechMs: 60_000, words: 100, longPauses: 2, fillers: 4 });
+  });
+});

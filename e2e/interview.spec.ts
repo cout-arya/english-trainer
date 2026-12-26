@@ -59,11 +59,12 @@ test("an interview follows its plan, then gives advice and compares a new try", 
   await expect(fixes).toContainText("you said: “I built the payment screen”");
   await expect(page.getByText("This must never be shown")).toBeHidden();
   await expect(page.getByRole("region", { name: "How you did" })).toContainText("0 of 1 question answered fully");
-  const answers = page.getByRole("region", { name: "Your answers" });
+  const answers = page.locator("#answers");
+  await answers.getByRole("heading", { name: /^Your answers/ }).click();
   await expect(answers.getByRole("listitem").filter({ hasText: "Question 2" })).toHaveCount(0);
   await expect(answers).toContainText("Partly answered. Say what happened in the end.");
   await expect(answers).toContainText("add your own true fact");
-  await expect(page.getByRole("region", { name: /Kavya/ })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Listen to Kavya" })).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: "test-results/interview-report.png", fullPage: true });
 
   await answers.getByRole("button", { name: "Try this answer again" }).click();
@@ -75,8 +76,9 @@ test("an interview follows its plan, then gives advice and compares a new try", 
   await page.screenshot({ path: "test-results/interview-retry.png", fullPage: true });
   await fitsPhone(page, "interview-report");
 
-  await page.getByRole("link", { name: "Reports", exact: true }).click();
+  await page.getByRole("link", { name: "All my reports" }).click();
   await page.getByRole("link", { name: /Interview: Full interview/ }).click();
+  // The part that was open stays open.
   await expect(page.getByTestId("retry")).toBeVisible();
   // An interview never opens as an everyday talk.
   const id = page.url().split("/").at(-1);

@@ -96,7 +96,7 @@ function AddQuestion() {
   const errors = state.fields ?? {};
   return (
     <section aria-labelledby="add" className="mt-14 max-w-2xl">
-      <h2 id="add" className="font-display text-3xl font-semibold">Add your own question</h2>
+      <h2 id="add" className="font-display text-3xl font-bold">Add your own question</h2>
       <form action={send} className="mt-5 grid gap-6">
         <Field id="text" label="Question" hint="For example, one you were asked in a real interview." error={errors.text}>
           <input

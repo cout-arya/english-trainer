@@ -18,7 +18,7 @@ export function Choices({
         {options.map((option, i) => (
           <label
             key={option.id}
-            className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border-2 border-soft bg-white px-4 py-2 text-lg has-checked:border-ink has-checked:bg-tint"
+            className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border-2 border-soft bg-white px-4 py-2 text-lg has-checked:border-ink has-checked:bg-interview-soft"
           >
             <input
               type="radio"

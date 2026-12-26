@@ -34,7 +34,7 @@ export function Summary({
 
   return (
     <section aria-labelledby="done">
-      <h2 id="done" tabIndex={-1} className="font-display text-5xl font-semibold">
+      <h2 id="done" tabIndex={-1} className="font-display text-5xl font-bold">
         Today&rsquo;s drills are done
       </h2>
       {rate !== null && (
@@ -47,7 +47,7 @@ export function Summary({
       )}
       {returning.length > 0 ? (
         <>
-          <h3 className="mt-10 font-display text-2xl font-semibold">Coming back for review</h3>
+          <h3 className="mt-10 font-display text-2xl font-bold">Coming back for review</h3>
           <ul className="mt-3 max-w-2xl">
             {returning.map(({ id, text, dueOn }) => (
               <li key={id} className="flex justify-between gap-6 border-b border-line py-3">

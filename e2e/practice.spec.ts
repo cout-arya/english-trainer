@@ -51,7 +51,7 @@ test("a new learner sets a goal, saves a resume and gets questions", async ({ pa
   await expect(page.getByText("22 questions", { exact: true })).toBeVisible();
 
   await page.goto("/start");
-  await expect(page).toHaveURL(/\/talk$/);
+  await expect(page).toHaveURL(/\/today$/);
 });
 
 test("finishes the baseline test and shows five starting numbers", async ({ page, context }) => {
@@ -89,7 +89,7 @@ test("finishes the baseline test and shows five starting numbers", async ({ page
   await page.screenshot({ path: "test-results/baseline-results.png", fullPage: true });
 
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ["/baseline", "/questions", "/welcome", "/talk"]) {
+  for (const path of ["/baseline", "/questions", "/welcome", "/talk", "/today", "/progress"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForLoadState("networkidle");
@@ -117,7 +117,7 @@ test("a failed step keeps the recording and can be sent again", async ({ page, c
 });
 
 test("the new pages and route need sign-in", async ({ page, request }) => {
-  for (const path of ["/start", "/talk", "/interview", "/rounds", "/stories", "/reports", "/welcome", "/profile", "/questions", "/baseline"]) {
+  for (const path of ["/start", "/today", "/progress", "/talk", "/interview", "/rounds", "/stories", "/reports", "/welcome", "/profile", "/questions", "/baseline"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/sign-in$/);
   }

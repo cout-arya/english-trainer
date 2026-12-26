@@ -25,7 +25,7 @@ export function Feedback({ drill, results }: { drill: Drill; results: SoundResul
 
   return (
     <div data-testid="feedback">
-      <p className="font-display text-3xl font-semibold">
+      <p className="font-display text-3xl font-bold">
         {overall === "clear" && "Every S and SH was clear"}
         {overall === "swapped" && (swaps === 1 ? "One sound was swapped" : `${swaps} sounds were swapped`)}
         {overall === "unsure" && "Not sure about this one"}

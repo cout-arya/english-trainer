@@ -62,7 +62,9 @@ export async function speak(
     console.error("Azure voice answered", response.status);
     throw unavailable();
   }
-  return response.body;
+  // Node cancels an unread body once its response is cleared from memory, and a
+  // voice can wait a while before it is played. A pipe keeps it alive.
+  return response.body.pipeThrough(new TransformStream());
 }
 
 const unavailable = () => new ServiceError("unavailable", "The voice could not be played. Try again.");

@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { NeedsAccount } from "@/components/account/needs-account";
-import { SectionNav } from "@/components/interview/section-nav";
 import { StoryCard } from "@/components/interview/story-card";
+import { Band, PageHead } from "@/components/look/band";
+import { InterviewNav } from "@/components/shell/section-nav";
 import { requireUser } from "@/lib/accounts/user";
 import { readStories } from "@/lib/interview/stories";
 import { STORIES_GOAL, THEMES } from "@/lib/interview/themes";
@@ -15,16 +16,17 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-10 sm:px-8">
-      <h1 className="font-display text-5xl font-semibold">My stories</h1>
-      <p className="mt-4 max-w-[62ch] text-lg">
+    <main>
+      <PageHead title="My stories" tone="interview">
         Many questions begin with &ldquo;Tell me about a time&rdquo;. Prepare a few
         true stories, and you will always have something to say.
-      </p>
-      <SectionNav />
-      <Suspense fallback={<p className="mt-6 text-lg">Opening your stories.</p>}>
-        <Stories />
-      </Suspense>
+      </PageHead>
+      <Band className="pb-12 pt-7">
+        <InterviewNav />
+        <Suspense fallback={<p className="mt-7 text-lg">Opening your stories.</p>}>
+          <Stories />
+        </Suspense>
+      </Band>
     </main>
   );
 }
@@ -50,11 +52,11 @@ async function Stories() {
       )}
       {left.length > 0 && (
         <section aria-labelledby="ideas" className="mt-12">
-          <h2 id="ideas" className="font-display text-3xl font-semibold">{stories.length ? "Add another story" : "Start with one of these"}</h2>
+          <h2 id="ideas" className="font-display text-3xl font-bold">{stories.length ? "Add another story" : "Start with one of these"}</h2>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {left.map((theme) => (
               <li key={theme.id}>
-                <Link href={`/stories/new?theme=${theme.id}`} className="block h-full rounded-md border-2 border-line bg-white px-5 py-4 hover:border-ink">
+                <Link href={`/stories/new?theme=${theme.id}`} className="block h-full rounded-md bg-tint px-5 py-4 hover:bg-interview-soft">
                   <span className="block text-xl font-bold">{theme.name}</span>
                   <span className="mt-1 block text-soft">{theme.hint}</span>
                 </Link>

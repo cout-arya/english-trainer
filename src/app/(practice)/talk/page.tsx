@@ -4,8 +4,8 @@ import { Suspense } from "react";
 import { forgetEverything } from "@/app/talk-actions";
 import { NeedsAccount } from "@/components/account/needs-account";
 import { SubmitButton } from "@/components/account/submit-button";
+import { Band, PageHead } from "@/components/look/band";
 import { MissingKeys } from "@/components/missing-keys";
-import { QuestStrip } from "@/components/quests/quest-strip";
 import { TalkList } from "@/components/talk/talk-list";
 import { TopicPicker } from "@/components/talk/topic-picker";
 import { requireUser } from "@/lib/accounts/user";
@@ -19,18 +19,16 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-10 sm:px-8">
-      <h1 className="font-display text-5xl font-semibold">Let&rsquo;s talk</h1>
-      <p className="mt-4 max-w-[60ch] text-lg">
+    <main>
+      <PageHead title="Let’s talk" tone="friend">
         Pick something easy and just speak. Mistakes are fine here. Nobody
         corrects you while you talk.
-      </p>
-      <Suspense fallback={<div className="mt-6 min-h-11" />}>
-        <QuestStrip />
-      </Suspense>
-      <Suspense fallback={<p className="mt-6 text-lg">Finding your partner.</p>}>
-        <Talk />
-      </Suspense>
+      </PageHead>
+      <Band className="pb-12 pt-2">
+        <Suspense fallback={<p className="mt-7 text-lg">Finding your partner.</p>}>
+          <Talk />
+        </Suspense>
+      </Band>
     </main>
   );
 }
@@ -48,7 +46,7 @@ async function Talk() {
 
       {talks.length > 0 && (
         <section aria-labelledby="past" className="mt-16 max-w-3xl">
-          <h2 id="past" className="font-display text-3xl font-semibold">Your last talks</h2>
+          <h2 id="past" className="font-display text-3xl font-bold">Your last talks</h2>
           <TalkList talks={talks} />
           <Link href="/reports" className="btn-quiet mt-5 inline-flex items-center">See all my reports</Link>
         </section>
@@ -56,7 +54,7 @@ async function Talk() {
 
       {memories.length > 0 && (
         <section aria-labelledby="memory" className="mt-14 max-w-3xl">
-          <h2 id="memory" className="font-display text-2xl font-semibold">What your partner remembers</h2>
+          <h2 id="memory" className="font-display text-2xl font-bold">What your partner remembers</h2>
           <ul className="mt-3 grid list-disc gap-1 pl-6">
             {memories.map((memory) => <li key={memory}>{memory}</li>)}
           </ul>

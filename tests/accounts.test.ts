@@ -10,6 +10,7 @@ vi.mock("next/headers", () => ({
   headers: async () => incoming.headers,
   cookies: async () => ({ set: () => {}, get: () => undefined }),
 }));
+vi.mock("next/server", async (original) => ({ ...(await original<object>()), connection: async () => {} }));
 vi.mock("@/lib/speech/azure", async (original) => ({
   ...(await original<object>()),
   assess: async () => incoming.azure,

@@ -6,7 +6,7 @@ export const BadgeList = ({ badges }: { badges: EarnedBadge[] }) => (
       <li key={badge.id} className="flex items-center gap-4">
         <span
           aria-hidden
-          className={`grid size-16 shrink-0 place-items-center rounded-full border-2 border-ink font-display text-xl font-semibold ${
+          className={`grid size-16 shrink-0 place-items-center rounded-full border-2 border-ink font-display text-xl font-bold ${
             badge.earned ? "bg-ink text-white" : "border-dashed bg-white"
           }`}
         >

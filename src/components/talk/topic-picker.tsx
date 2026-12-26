@@ -39,7 +39,7 @@ function Topics({ disabled }: { disabled: boolean }) {
               name="topic"
               value={topic.id}
               disabled={disabled || pending}
-              className="h-full w-full rounded-md border-2 border-line bg-white px-5 py-4 text-left hover:border-ink disabled:opacity-60"
+              className="h-full w-full rounded-md bg-warm px-5 py-4 text-left hover:bg-friend-soft disabled:opacity-60"
             >
               <span className="block text-xl font-bold">{topic.name}</span>
               <span className="mt-1 block text-soft">{pending && chosen === topic.id ? "Starting" : topic.hint}</span>

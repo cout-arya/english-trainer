@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { NeedsAccount } from "@/components/account/needs-account";
 import { InterviewRoom } from "@/components/interview/room";
 import { Report } from "@/components/talk/report";
+import { Band } from "@/components/look/band";
 import { requireUser } from "@/lib/accounts/user";
 import { readRetries } from "@/lib/interview/store";
 import { readStories } from "@/lib/interview/stories";
@@ -13,8 +14,8 @@ export const metadata: Metadata = { title: "Interview" };
 
 export default function Page({ params }: PageProps<"/interview/[id]">) {
   return (
-    <main className="mx-auto w-full max-w-4xl px-5 pb-24 pt-10 sm:px-8">
-      <Suspense fallback={<p className="text-lg">Opening your interview.</p>}>
+    <main>
+      <Suspense fallback={<Band><p className="text-lg">Opening your interview.</p></Band>}>
         <Interview params={params} />
       </Suspense>
     </main>
@@ -24,7 +25,7 @@ export default function Page({ params }: PageProps<"/interview/[id]">) {
 async function Interview({ params }: Pick<PageProps<"/interview/[id]">, "params">) {
   const { id } = await params;
   const user = await requireUser();
-  if (!user) return <NeedsAccount />;
+  if (!user) return <Band><NeedsAccount /></Band>;
   const [talk, retries, stories] = await Promise.all([readTalk(user.id, id), readRetries(user.id, id), readStories(user.id)]);
   if (!talk) notFound();
   if (!talk.plan || !talk.interviewer) redirect(`/talk/${id}`);

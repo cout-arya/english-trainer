@@ -222,7 +222,7 @@ export function SoundTest({ azureConnected }: { azureConnected: boolean }) {
             </>
           ) : (
             <>
-              <h2 className="font-display text-5xl font-semibold">All 30 words are recorded</h2>
+              <h2 className="font-display text-5xl font-bold">All 30 words are recorded</h2>
               <p className="mt-4 max-w-[55ch] text-lg">
                 Choose any word below to hear it, change what you heard, or record it again.
               </p>

@@ -15,7 +15,7 @@ export function BaselineResults({ results }: { results: BaselineResult[] }) {
 
   return (
     <section>
-      <h2 className="font-display text-5xl font-semibold">Your starting point</h2>
+      <h2 className="font-display text-4xl font-extrabold">Your starting point</h2>
       <p className="mt-4 max-w-[60ch] text-lg">
         Measured on {showDate(first.finishedAt)}. The targets are for 8 weeks of regular practice.
       </p>
@@ -44,7 +44,7 @@ export function BaselineResults({ results }: { results: BaselineResult[] }) {
 
       <Pace result={shown} />
 
-      <h3 className="mt-12 font-display text-3xl font-semibold">{latest ? "Your latest answers" : "Your answers"}</h3>
+      <h3 className="mt-12 font-display text-3xl font-bold">{latest ? "Your latest answers" : "Your answers"}</h3>
       <div className="mt-5 grid max-w-3xl gap-9">
         {answers.map((answer) => <Answer key={answer.step} answer={answer} />)}
       </div>

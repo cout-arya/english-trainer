@@ -12,7 +12,7 @@ import { PractiseButton } from "./practise-button";
 export function StoryCard({ story }: { story: Story }) {
   const [deleting, start] = useTransition();
   return (
-    <li className="rounded-md border-2 border-line bg-white px-6 py-5">
+    <li className="rounded-lg bg-tint px-6 py-5">
       <p className="text-soft">{findTheme(story.theme)?.name}</p>
       <h2 className="text-2xl font-bold">{story.title}</h2>
       <dl className="mt-3 grid gap-x-5 gap-y-2 text-lg sm:grid-cols-[7rem_1fr]">

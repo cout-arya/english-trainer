@@ -3,7 +3,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { NeedsAccount } from "@/components/account/needs-account";
+import { Band, PageHead } from "@/components/look/band";
 import { DetailsForm } from "@/components/profile/details-form";
+import { ProfileNav } from "@/components/shell/section-nav";
 import { requireUser } from "@/lib/accounts/user";
 import { geminiConnected } from "@/lib/ai/gemini";
 import { readProfile } from "@/lib/profile";
@@ -12,11 +14,14 @@ export const metadata: Metadata = { title: "Profile" };
 
 export default function Page() {
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-10 sm:px-8">
-      <h1 className="font-display text-5xl font-semibold">Profile</h1>
-      <Suspense fallback={<p className="mt-6 text-lg">Opening your profile.</p>}>
-        <Details />
-      </Suspense>
+    <main>
+      <PageHead title="Profile" tone="warm" />
+      <Band className="pb-12 pt-7">
+        <ProfileNav />
+        <Suspense fallback={<p className="mt-7 text-lg">Opening your profile.</p>}>
+          <Details />
+        </Suspense>
+      </Band>
     </main>
   );
 }

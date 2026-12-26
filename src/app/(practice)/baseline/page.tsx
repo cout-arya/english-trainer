@@ -4,6 +4,8 @@ import { NeedsAccount } from "@/components/account/needs-account";
 import { BaselineIntro } from "@/components/baseline/intro";
 import { BaselineResults } from "@/components/baseline/results";
 import { BaselineTest } from "@/components/baseline/test";
+import { Band, PageHead } from "@/components/look/band";
+import { ProgressNav } from "@/components/shell/section-nav";
 import { requireUser } from "@/lib/accounts/user";
 import { geminiConnected } from "@/lib/ai/gemini";
 import { openBaseline, readBaselines } from "@/lib/baseline-store";
@@ -13,11 +15,16 @@ export const metadata: Metadata = { title: "Baseline test" };
 
 export default function Page() {
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-10 sm:px-8">
-      <h1 className="mb-8 font-display text-2xl font-semibold">Baseline test</h1>
-      <Suspense fallback={<p className="text-lg">Opening your test.</p>}>
-        <Baseline />
-      </Suspense>
+    <main>
+      <PageHead title="Baseline test" tone="tint" />
+      <Band className="pb-12 pt-7">
+        <ProgressNav />
+        <div className="mt-9">
+          <Suspense fallback={<p className="text-lg">Opening your test.</p>}>
+            <Baseline />
+          </Suspense>
+        </div>
+      </Band>
     </main>
   );
 }

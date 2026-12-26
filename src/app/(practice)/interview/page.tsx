@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { NeedsAccount } from "@/components/account/needs-account";
-import { SectionNav } from "@/components/interview/section-nav";
 import { InterviewSetup } from "@/components/interview/setup";
+import { Band, PageHead } from "@/components/look/band";
 import { MissingKeys } from "@/components/missing-keys";
+import { InterviewNav } from "@/components/shell/section-nav";
 import { TalkList } from "@/components/talk/talk-list";
 import { requireUser } from "@/lib/accounts/user";
 import { missingServices } from "@/lib/connected";
@@ -18,16 +19,17 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-10 sm:px-8">
-      <h1 className="font-display text-5xl font-semibold">Practise an interview</h1>
-      <p className="mt-4 max-w-[60ch] text-lg">
+    <main>
+      <PageHead title="Practise an interview" tone="interview">
         An AI interviewer asks questions aloud and follows up on what you say.
-        Afterwards you get a full report, and you can try any answer again.
-      </p>
-      <SectionNav />
-      <Suspense fallback={<p className="mt-6 text-lg">Calling your interviewer.</p>}>
-        <Interviews />
-      </Suspense>
+        Afterwards you get a report, and you can try any answer again.
+      </PageHead>
+      <Band className="pb-12 pt-7">
+        <InterviewNav />
+        <Suspense fallback={<p className="mt-7 text-lg">Calling your interviewer.</p>}>
+          <Interviews />
+        </Suspense>
+      </Band>
     </main>
   );
 }
@@ -61,7 +63,7 @@ async function Interviews() {
       <InterviewSetup disabled={missing.length > 0} />
       {past.length > 0 && (
         <section aria-labelledby="past" className="mt-16 max-w-3xl">
-          <h2 id="past" className="font-display text-3xl font-semibold">Your last interviews</h2>
+          <h2 id="past" className="font-display text-3xl font-bold">Your last interviews</h2>
           <TalkList talks={past} />
           <Link href="/reports" className="btn-quiet mt-5 inline-flex items-center">See all my reports</Link>
         </section>
