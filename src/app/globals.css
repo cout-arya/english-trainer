@@ -78,9 +78,11 @@
 .talk-face[data-phase="listening"] {
   outline-color: var(--color-esh);
 }
+.talk-face[data-phase="mentor"] {
+  outline-color: white;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .talk-face[data-phase="partner"],
-  .talk-face[data-phase="listening"] {
+  .talk-face:not([data-phase="ready"], [data-phase="sending"]) {
     animation: talk-ring 1.4s ease-in-out infinite;
   }
   @keyframes talk-ring {

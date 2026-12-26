@@ -37,7 +37,8 @@ export async function speak(
         body:
           '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-IN">' +
           `<voice name="${voice}"><prosody rate="${rate}">${escapeXml(text)}</prosody></voice></speak>`,
-        signal: AbortSignal.timeout(15_000),
+        // Covers the whole sound, which can arrive slowly on a weak connection.
+        signal: AbortSignal.timeout(45_000),
       },
     );
   } catch (error) {

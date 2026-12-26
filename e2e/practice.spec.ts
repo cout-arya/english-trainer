@@ -117,7 +117,7 @@ test("a failed step keeps the recording and can be sent again", async ({ page, c
 });
 
 test("the new pages and route need sign-in", async ({ page, request }) => {
-  for (const path of ["/start", "/talk", "/welcome", "/profile", "/questions", "/baseline"]) {
+  for (const path of ["/start", "/talk", "/reports", "/welcome", "/profile", "/questions", "/baseline"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/sign-in$/);
   }

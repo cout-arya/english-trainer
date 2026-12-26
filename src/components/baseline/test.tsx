@@ -80,7 +80,7 @@ export function BaselineTest({ done: saved }: { done: string[] }) {
       setSeconds(0);
       setPhase("recording");
       stop.current = new AbortController();
-      speech = await recordSpeech(STEP_MS[kind], stop.current.signal);
+      speech = (await recordSpeech(STEP_MS[kind], stop.current.signal)).file;
     } catch (problem) {
       setPhase("ready");
       setError(problem instanceof RecorderError ? problem.message : "Recording failed. Reload the page and try again.");

@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { accountsReady } from "@/lib/accounts/settings";
 import { getUser } from "@/lib/accounts/user";
 import { learnerDay } from "@/lib/progress";
-import { ServiceError } from "@/lib/service-error";
 import { finishTalk, forgetMemories, startTalk } from "@/lib/talk/store";
 
 async function signedIn() {
@@ -26,18 +25,11 @@ export async function beginTalk(form: FormData) {
   redirect(`/talk/${id}`);
 }
 
-/** Ends a talk and shows its report. Returns a message if the review failed. */
-export async function endTalk(id: string): Promise<string | null> {
+/** Ends a talk. The page then shows its report. */
+export async function endTalk(id: string) {
   const user = await signedIn();
-  let problem: string | null = null;
-  try {
-    await finishTalk(user.id, String(id));
-  } catch (error) {
-    if (!(error instanceof ServiceError)) throw error;
-    problem = error.message;
-  }
+  await finishTalk(user.id, String(id));
   refresh();
-  return problem;
 }
 
 export async function forgetEverything() {

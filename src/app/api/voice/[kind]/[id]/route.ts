@@ -1,16 +1,17 @@
 import { allow, fail, failFrom } from "@/lib/speech/api";
 import { speak } from "@/lib/speech/voice";
-import { spokenText, VOICE_RATE } from "@/lib/talk/store";
+import { spokenText, VOICE_KINDS, VOICE_RATE } from "@/lib/talk/store";
 
-/** Says one of the partner's lines (`turn`) or a better sentence (`correction`). */
+/** Says something from a talk or its report aloud. */
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ kind: string; id: string }> },
 ) {
   const allowed = await allow(request);
   if (allowed.refused) return allowed.refused;
-  const { kind, id } = await params;
-  if (!allowed.user || !["turn", "correction"].includes(kind)) {
+  const { kind: asked, id } = await params;
+  const kind = VOICE_KINDS.find((k) => k === asked);
+  if (!allowed.user || !kind) {
     return fail(404, "not_found", "There is nothing to play here.");
   }
   const spoken = await spokenText(allowed.user.id, kind, id);

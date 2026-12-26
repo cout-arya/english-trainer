@@ -5,9 +5,11 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { endTalk } from "@/app/talk-actions";
 import { showLength } from "@/lib/talk/show";
 import { TURN_MS, type TalkTurn } from "@/lib/talk/topics";
-import { closeMicrophone, openMicrophone, recordSpeech, RecorderError } from "../recorder";
+import { keepAnswer } from "../baseline/answer-store";
+import { closeMicrophone, openMicrophone, recordSpeech, RecorderError, type Speech } from "../recorder";
 import { check } from "../request";
 import { watchForSilence } from "./listen";
+import { checkSoundsLater } from "./sound-checks";
 
 /** The partner's next line. `voice` is its audio when it came with the reply. */
 type Next = { turn: TalkTurn; voice?: string | null };
@@ -39,7 +41,7 @@ export function Conversation({
   const [help, setHelp] = useState(false);
   const [over, setOver] = useState(false);
   const [auto, setAuto] = useState(true);
-  const [recording, setRecording] = useState<Blob | null>(null);
+  const [recording, setRecording] = useState<Speech | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ending, startEnding] = useTransition();
 
@@ -55,15 +57,19 @@ export function Conversation({
   const spokenMs = turns.reduce((sum, t) => sum + (t.speaker === "learner" ? t.speechMs : 0), 0);
 
   const send = useCallback(
-    async (speech: Blob): Promise<{ next: Next; last: boolean } | null> => {
+    async (speech: Speech): Promise<{ next: Next; last: boolean } | null> => {
       const mine = ++step.current;
       setPhase("sending");
       setError(null);
       try {
         const response = await check(
-          fetch(`/api/talk/${id}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: speech }),
+          fetch(`/api/talk/${id}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: speech.file }),
         );
         const result = (await response.json()) as { turns: TalkTurn[]; last: boolean; voice: string | null };
+        // Both are for the report, and neither holds up the talk.
+        const [said] = result.turns;
+        void keepAnswer(said.id, speech.file);
+        checkSoundsLater(id, said.id, speech.wav);
         if (mine !== step.current) return null;
         setTurns((before) => [...before, ...result.turns]);
         setRecording(null);
@@ -79,7 +85,7 @@ export function Conversation({
     [id],
   );
 
-  const listen = useCallback(async (): Promise<Blob | null> => {
+  const listen = useCallback(async (): Promise<Speech | null> => {
     const mine = ++step.current;
     player.current?.pause();
     setError(null);
@@ -123,7 +129,10 @@ export function Conversation({
         resolve(heard && current);
       };
       audio.onended = () => finish(true);
-      audio.onerror = () => finish(false);
+      audio.onerror = () => {
+        if (mine === step.current) setError("The voice is slow right now. Read the question above, then press Speak.");
+        finish(false);
+      };
       // The browser blocks sound until the page has been clicked.
       audio.play().catch(() => finish(false));
     });
@@ -131,15 +140,15 @@ export function Conversation({
 
   /** Partner speaks, learner speaks, and round again until something needs a click. */
   const run = useCallback(
-    async (from: Next | "listen" | Blob) => {
+    async (from: Next | "listen" | Speech) => {
       let next = from;
       for (;;) {
-        if (next !== "listen" && !(next instanceof Blob)) {
+        if (next !== "listen" && "turn" in next) {
           const heard = await play(next);
           if (!heard || !autoNow.current) return;
           next = "listen";
         }
-        const speech: Blob | null = next === "listen" ? await listen() : (next as Blob);
+        const speech: Speech | null = next === "listen" ? await listen() : (next as Speech);
         if (!speech) return;
         const result = await send(speech);
         if (!result) return;
@@ -194,7 +203,7 @@ export function Conversation({
   function end() {
     halt();
     startEnding(async () => {
-      setError(await endTalk(id));
+      await endTalk(id);
     });
   }
 
@@ -248,7 +257,7 @@ export function Conversation({
       <div className="mt-8 flex flex-wrap items-center gap-3">
         {over ? (
           <button type="button" className="btn bg-ink disabled:opacity-60" onClick={end} disabled={ending}>
-            {ending ? "Preparing your report" : "See my report"}
+            {ending ? "Opening your report" : "See my report"}
           </button>
         ) : phase === "listening" ? (
           <button type="button" className="btn bg-esh" onClick={() => stop.current?.abort()}>I&rsquo;m done</button>
@@ -271,7 +280,7 @@ export function Conversation({
         {!over &&
           (lastSaid ? (
             <button type="button" className="btn-quiet disabled:opacity-60" onClick={end} disabled={ending || phase === "sending"}>
-              {ending ? "Preparing your report" : "End the talk"}
+              {ending ? "Opening your report" : "End the talk"}
             </button>
           ) : (
             <Link href="/talk" className="btn-quiet inline-flex items-center">Change topic</Link>
@@ -296,7 +305,7 @@ export function Conversation({
   );
 }
 
-export function Lines({ turns, partner }: { turns: TalkTurn[]; partner: string }) {
+function Lines({ turns, partner }: { turns: TalkTurn[]; partner: string }) {
   return (
     <ol className="mt-4 grid gap-3">
       {turns.map((turn) => (

@@ -5,7 +5,7 @@ import { NeedsAccount } from "@/components/account/needs-account";
 import { Conversation } from "@/components/talk/conversation";
 import { Report } from "@/components/talk/report";
 import { requireUser } from "@/lib/accounts/user";
-import { enoughToReview, readTalk } from "@/lib/talk/store";
+import { enoughToReport, readTalk } from "@/lib/talk/store";
 
 export const metadata: Metadata = { title: "Talk" };
 
@@ -26,7 +26,7 @@ async function Talk({ params }: Pick<PageProps<"/talk/[id]">, "params">) {
   const talk = await readTalk(user.id, id);
   if (!talk) notFound();
   return talk.ended ? (
-    <Report talk={talk} canReview={enoughToReview(talk.turns)} />
+    <Report talk={talk} canReport={enoughToReport(talk.turns)} />
   ) : (
     <Conversation
       key={talk.id}

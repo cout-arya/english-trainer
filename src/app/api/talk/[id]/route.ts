@@ -3,7 +3,7 @@ import { NothingHeard } from "@/lib/speech/nothing-heard";
 import { recordingType } from "@/lib/speech/wav";
 import { answerInTalk } from "@/lib/talk/store";
 
-/** 60 seconds is about 0.25 MB. Some browsers ignore the size asked for. */
+/** 120 seconds is about 0.5 MB. Some browsers ignore the size asked for. */
 const MAX_BYTES = 2_000_000;
 
 /** Takes one spoken answer (audio body). Returns it as text, with the reply and its voice. */

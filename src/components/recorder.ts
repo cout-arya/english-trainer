@@ -65,25 +65,34 @@ export function closeMicrophone() {
  */
 export async function recordClip(maxMs = WORD_MS, stop?: AbortSignal) {
   const { audio, samples } = await record(maxMs, stop, 128_000);
+  return {
+    wav: await toWav(audio),
+    /** Uses the full recording, because S reaches above 8 kHz. Slow for long clips. */
+    hissHz: () => measureHiss(samples, audio.sampleRate),
+  };
+}
+
+/** Converts a recording to the plain format that sound scoring needs. */
+async function toWav(audio: AudioBuffer): Promise<ArrayBuffer> {
   const offline = new OfflineAudioContext(1, Math.ceil(audio.duration * WAV_RATE), WAV_RATE);
   const source = offline.createBufferSource();
   source.buffer = audio;
   source.connect(offline.destination);
   source.start();
   const resampled = await offline.startRendering();
-  return {
-    wav: encodeWav(resampled.getChannelData(0)),
-    /** Uses the full recording, because S reaches above 8 kHz. Slow for long clips. */
-    hissHz: () => measureHiss(samples, audio.sampleRate),
-  };
+  return encodeWav(resampled.getChannelData(0));
 }
+
+/** `file` is small and quick to send. `wav` makes the larger format when needed. */
+export type Speech = { file: Blob; wav: () => Promise<ArrayBuffer> };
 
 /**
  * Records speech for a transcript. The file is about ten times smaller than a
  * WAV, so it uploads quickly, and the words come out the same.
  */
-export async function recordSpeech(maxMs: number, stop?: AbortSignal): Promise<Blob> {
-  return (await record(maxMs, stop, 32_000)).file;
+export async function recordSpeech(maxMs: number, stop?: AbortSignal): Promise<Speech> {
+  const { file, audio } = await record(maxMs, stop, 32_000);
+  return { file, wav: () => toWav(audio) };
 }
 
 async function record(maxMs: number, stop: AbortSignal | undefined, audioBitsPerSecond: number) {

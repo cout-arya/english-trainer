@@ -1,6 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { watchForSilence } from "@/components/talk/listen";
-import { checkReview, continueTalk } from "@/lib/ai/talk";
+import { joinMistakes } from "@/lib/ai/report";
+import { continueTalk } from "@/lib/ai/talk";
+import { confidenceChecks, markMistakes, overused, readAreas, type SpokenAnswer } from "@/lib/talk/report";
+import { readSounds, weakWords, withoutFillers } from "@/lib/talk/sounds";
 import { showDay, showLength } from "@/lib/talk/show";
 import { MAX_ANSWERS, PARTNERS, TOPICS } from "@/lib/talk/topics";
 import { startDatabase } from "./database.mjs";
@@ -9,20 +12,37 @@ const fake = vi.hoisted(() => ({
   transcript: "",
   gemini: (() => ({})) as (body: { input: string; response_format: { schema: { properties: object } } }) => unknown,
   inputs: [] as string[],
+  heard: [] as { word: string; score: number }[],
 }));
+vi.mock("@/lib/speech/azure", async (original) => ({ ...(await original<object>()), assessWords: async () => fake.heard }));
 
 let database: Awaited<ReturnType<typeof startDatabase>>;
 let db: typeof import("@/lib/db").db;
 let store: typeof import("@/lib/talk/store");
 
 const LINE = { reply: "Nice! What did you eat?", starters: ["I ate...", "For lunch"] };
-const REVIEW = {
-  praise: "You told your story clearly.",
-  corrections: [{ said: "I go to college yesterday", better: "I went to college yesterday", reason: "It is over now." }],
+const m = (said: string, better: string, over: object = {}) => ({ line: 1, said, better, kind: "grammar" as const, rule: "past tense", reason: "It is over now.", ...over });
+const FOUND = [m("I go to college yesterday", "I went to college yesterday")];
+const MISSED = [m("for a long time", "for hours", { kind: "vocabulary", rule: "natural phrase" })];
+const OVERVIEW = {
+  lines: [{ line: 1, natural: "I went to college yesterday and met my friends." }],
+  strengths: ["You told your story clearly."],
+  swaps: [],
   remember: ["The learner has an exam on Monday."],
 };
-const both = (review: unknown = REVIEW) => (body: { response_format: { schema: { properties: object } } }) =>
-  "corrections" in body.response_format.schema.properties ? review : LINE;
+const LESSON = {
+  parts: ["Hello", "The past", "Your task"].map((title) => ({ title, text: `${title}. You said, "I go". Say, "I went".` })),
+  sounds: [{ word: "college", like: "KOL-ij", tip: "Start strong." }],
+};
+type Body = { input: string; response_format: { schema: { properties: object } } };
+/** Answers each kind of request the way the real service would. */
+const teacher = (body: Body) => {
+  const asks = body.response_format.schema.properties;
+  if ("mistakes" in asks) return { mistakes: body.input.includes("ALREADY FOUND") ? MISSED : FOUND };
+  if ("lines" in asks) return OVERVIEW;
+  return "parts" in asks ? LESSON : LINE;
+};
+const broken = () => new Response("{}", { status: 503 });
 
 beforeAll(async () => {
   database = await startDatabase();
@@ -49,7 +69,8 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   fake.inputs = [];
-  fake.gemini = both();
+  fake.gemini = teacher as typeof fake.gemini;
+  fake.heard = [];
   fake.transcript = "I go to college yesterday and I met my friends there for a long time";
   await db().user.deleteMany();
   for (const id of ["asha", "ravi"]) {
@@ -110,80 +131,144 @@ describe("a talk", () => {
     expect((await store.readTalk("asha", id))!.ended).toBe(false);
     expect(await store.spokenText("ravi", "turn", turns[1].id)).toBeNull();
     expect(await store.spokenText("asha", "turn", turns[1].id)).toEqual({ text: LINE.reply, voice: PARTNERS[1].voice });
-    expect(await store.recentTalks("ravi")).toEqual([]);
+    expect(await store.pastTalks("ravi", { take: 5 })).toEqual([]);
   });
 });
 
 describe("after a talk", () => {
-  it("reviews it once, even if asked twice at the same time", async () => {
+  /** Has one short talk and ends it. Returns the ids of the talk and the answer. */
+  async function talkOnce() {
     const id = await start();
-    await store.answerInTalk("asha", id, wav);
-    await Promise.all([store.finishTalk("asha", id), store.finishTalk("asha", id)]);
-    const talk = (await store.readTalk("asha", id))!;
-    expect(talk).toMatchObject({ ended: true, praise: REVIEW.praise, corrections: REVIEW.corrections });
-    expect(await store.readMemories("asha")).toEqual(REVIEW.remember);
-    expect(await store.answerInTalk("asha", id, wav)).toBeNull();
-    expect(await store.recentTalks("asha")).toMatchObject([{ topic: "Food", ended: true, day: "2026-12-26" }]);
-  });
-  it("still ends when the review fails, and can be reviewed later", async () => {
-    const id = await start();
-    await store.answerInTalk("asha", id, wav);
-    fake.gemini = () => new Response("{}", { status: 503 });
-    await expect(store.finishTalk("asha", id)).rejects.toThrow("Gemini");
-    expect(await store.readTalk("asha", id)).toMatchObject({ ended: true, praise: null });
-    fake.gemini = both();
+    const { turns } = (await store.answerInTalk("asha", id, wav))!;
     await store.finishTalk("asha", id);
-    expect((await store.readTalk("asha", id))!.praise).toBe(REVIEW.praise);
+    return { id, turnId: turns[0].id };
+  }
+
+  it("makes the full report once, even if asked twice at the same time", async () => {
+    const { id, turnId } = await talkOnce();
+    expect(await Promise.all([store.makeReport("asha", id), store.makeReport("asha", id)])).toEqual([true, true]);
+    const talk = (await store.readTalk("asha", id))!;
+    expect(talk).toMatchObject({ ended: true, praise: OVERVIEW.strengths[0], report: { natural: { [turnId]: OVERVIEW.lines[0].natural } } });
+    // The second look found one more, and both are in the order they were said.
+    expect(talk.mistakes.map((x) => [x.turnId, x.kind, x.said])).toEqual([
+      [turnId, "grammar", FOUND[0].said],
+      [turnId, "vocabulary", MISSED[0].said],
+    ]);
+    expect(await store.readMemories("asha")).toEqual(OVERVIEW.remember);
+    expect(await store.pastTalks("asha", { take: 5 })).toMatchObject([{ topic: "Food", ended: true, mistakes: 2 }]);
   });
-  it("does not judge a very short talk", async () => {
-    const id = await start();
+  it("writes the lesson after the report, and can say every part aloud", async () => {
+    const { id, turnId } = await talkOnce();
+    expect(await store.makeLesson("asha", id)).toBe(false);
+    fake.heard = [{ word: "college", score: 20 }, { word: "friends", score: 98 }, { word: "yesterday", score: 97 }];
+    expect(await store.checkSounds("asha", id, turnId, wav)).toBe(true);
+    await store.makeReport("asha", id);
+    expect(await store.makeLesson("asha", id)).toBe(true);
+    const talk = (await store.readTalk("asha", id))!;
+    expect(talk.lesson!.sounds).toEqual(LESSON.sounds);
+    // The model never mentioned the unclear word, so a part about it was added.
+    expect(talk.lesson!.parts.map((p) => p.title)).toEqual(["Hello", "The past", "Words to say clearly", "Your task"]);
+    const say = (who: string, kind: Parameters<typeof store.spokenText>[1], what: string) => store.spokenText(who, kind, what);
+    expect((await say("asha", "lesson", `${id}.1`))!.text).toContain("I went");
+    expect((await say("asha", "word", `${id}.0`))!.text).toBe("college");
+    expect((await say("asha", "natural", turnId))!.text).toBe(OVERVIEW.lines[0].natural);
+    expect((await say("asha", "correction", talk.mistakes[0].id))!.text).toBe(FOUND[0].better);
+    for (const [kind, what] of [["lesson", `${id}.1`], ["word", `${id}.0`], ["natural", turnId], ["correction", talk.mistakes[0].id]] as const) {
+      expect(await say("ravi", kind, what)).toBeNull();
+    }
+    expect(await say("asha", "lesson", `${id}.99`)).toBeNull();
+  });
+  it("can carry on after a failure", async () => {
+    const { id } = await talkOnce();
+    fake.gemini = broken;
+    await expect(store.makeReport("asha", id)).rejects.toThrow("Gemini");
+    expect(await store.readTalk("asha", id)).toMatchObject({ ended: true, report: null, mistakes: [] });
+    fake.gemini = teacher as typeof fake.gemini;
+    expect(await store.makeReport("asha", id)).toBe(true);
+  });
+  it("gives an older talk a full report without remembering it twice", async () => {
+    const { id } = await talkOnce();
+    await db().conversation.update({ where: { id }, data: { praise: "Old praise." } });
+    await db().correction.create({ data: { userId: "asha", conversationId: id, said: "old", better: "older", reason: "Old." } });
+    await store.makeReport("asha", id);
+    expect((await store.readTalk("asha", id))!.mistakes).toHaveLength(2);
+    expect(await store.readMemories("asha")).toEqual([]);
+  });
+  it("keeps reports private, and does not report on open or very short talks", async () => {
+    const { id, turnId } = await talkOnce();
+    expect(await store.makeReport("ravi", id)).toBe(false);
+    expect(await store.checkSounds("ravi", id, turnId, wav)).toBe(false);
+    expect(await store.pastTalks("ravi", { take: 5 })).toEqual([]);
+    const open = await start();
+    await store.answerInTalk("asha", open, wav);
+    expect(await store.makeReport("asha", open)).toBe(false);
     fake.transcript = "Yes I am fine";
-    await store.answerInTalk("asha", id, wav);
-    const asked = fake.inputs.length;
-    await store.finishTalk("asha", id);
-    expect(fake.inputs).toHaveLength(asked);
-    const talk = (await store.readTalk("asha", id))!;
-    expect(talk).toMatchObject({ ended: true, praise: null, corrections: [] });
-    expect(store.enoughToReview(talk.turns)).toBe(false);
+    const short = await start();
+    await store.answerInTalk("asha", short, wav);
+    await store.finishTalk("asha", short);
+    expect(await store.makeReport("asha", short)).toBe(false);
   });
   it("brings up a memory next time, keeps only recent ones, and can forget them", async () => {
     await db().memory.createMany({
       data: Array.from({ length: 12 }, (_, i) => ({ userId: "asha", text: `Old fact ${i}`, createdAt: new Date(2026, 0, i + 1) })),
     });
-    const id = await start();
+    const { id } = await talkOnce();
     expect(fake.inputs[0]).toContain("Old fact 11");
     expect((await store.readTalk("asha", id))!.turns[0].text).toBe(LINE.reply);
-    await store.answerInTalk("asha", id, wav);
-    await store.finishTalk("asha", id);
+    await store.makeReport("asha", id);
     expect(await db().memory.count({ where: { userId: "asha" } })).toBe(12);
-    expect((await store.readMemories("asha"))[0]).toBe(REVIEW.remember[0]);
+    expect((await store.readMemories("asha"))[0]).toBe(OVERVIEW.remember[0]);
     await store.forgetMemories("asha");
     expect(await store.readMemories("asha")).toEqual([]);
   });
   it("uses a ready question when a memory cannot be used", async () => {
     await db().memory.create({ data: { userId: "asha", text: "The learner likes tea." } });
-    fake.gemini = () => new Response("{}", { status: 503 });
+    fake.gemini = broken;
     const talk = (await store.readTalk("asha", await start()))!;
     expect(TOPICS[1].openers.map((o) => o.text)).toContain(talk.turns[0].text);
   });
 });
 
-describe("checking a review", () => {
-  const c = (said: string, better = "A better way") => ({ said, better, reason: "Because." });
-  it("drops corrections that were never said, change nothing or repeat", () => {
-    const { corrections } = checkReview(
-      { praise: "Good.", remember: ["a", "", "b", "c"], corrections: [c("I go there"), c("i go, there!"), c("She never said it"), c("We was late", "we was late."), c("late"), c("we was late")] },
-      ["Yesterday I go there.", "We was late"],
-    );
-    expect(corrections.map((x) => x.said)).toEqual(["I go there", "we was late"]);
+describe("joining mistakes", () => {
+  const spoken = [{ id: "a", text: "Yesterday I go there." }, { id: "b", text: "We was late, and we was tired." }];
+  const said = (lists: Parameters<typeof joinMistakes>[0]) => joinMistakes(lists, spoken).map((x) => `${x.turnId}: ${x.said}`);
+  it("drops what was never said, what changes nothing, and lines that do not exist", () => {
+    expect(said([[m("I went", "I go"), m("I go", "i go!"), m("I go", ""), m("I go", "I went", { line: 9 }), m("I go", "I went", { line: 0 }), m("we was late", "we were late")]])).toEqual([]);
   });
-  it("shows at most three corrections and keeps two facts", () => {
-    const review = checkReview(
-      { praise: "Good.", remember: ["a", "", "b", "c"], corrections: ["a b", "b c", "c d", "d e"].map((s) => c(s)) },
-      ["a b c d e"],
-    );
-    expect(review.corrections).toHaveLength(3);
-    expect(review.remember).toEqual(["a", "b"]);
+  it("counts two about the same words once, keeps separate ones, and puts them in order", () => {
+    expect(said([[m("we was late", "we were late", { line: 2 })], [m("was late", "were late", { line: 2 }), m("I go there", "I went there"), m("we was tired", "we were tired", { line: 2 })]])).toEqual(["a: I go there", "b: we was late", "b: we was tired"]);
+  });
+});
+
+describe("the report", () => {
+  const answer = (over: Partial<SpokenAnswer> = {}): SpokenAnswer => ({ speechMs: 30_000, words: 60, longPauses: 1, fillers: 0, repeats: 0, sounds: null, ...over });
+  it("marks each mistake where it was said, and keeps the text the same", () => {
+    const text = "Well, my mom make rice. My mom make tea, too.";
+    const pieces = markMistakes(text, [{ said: "my mom make" }, { said: "My mom make tea" }, { said: "never said" }]);
+    expect(pieces.map((p) => p.text).join("")).toBe(text);
+    expect(pieces.filter((p) => p.mistake !== undefined)).toEqual([{ text: "my mom make", mistake: 0 }, { text: "My mom make tea", mistake: 1 }]);
+  });
+  it("sets levels by counting", () => {
+    const grammar = Array.from({ length: 5 }, () => ({ kind: "grammar" as const }));
+    const areas = readAreas([answer({ words: 100, speechMs: 45_000, sounds: { score: 90, checked: 50, weak: [{ word: "sauce", score: 20 }] } })], [...grammar, { kind: "vocabulary" }]);
+    expect(areas.map((a) => a.level)).toEqual(["Getting there", "Strong", "Getting there", "Strong"]);
+    expect(readAreas([answer()], []).find((a) => a.id === "pronunciation")).toMatchObject({ level: null, detail: "Not checked for this talk" });
+  });
+  it("checks confidence from pauses, fillers, speed and length", () => {
+    expect(confidenceChecks([answer()]).every((c) => c.good)).toBe(true);
+    const nervous = confidenceChecks([answer({ speechMs: 10_000, words: 8, longPauses: 2, fillers: 1, repeats: 1 })]);
+    expect(nervous.map((c) => c.said)).toEqual(["12 a minute", "12 a minute", "48 words a minute", "10 seconds on average"]);
+    expect(nervous.some((c) => c.good)).toBe(false);
+  });
+  it("finds words used too often, but not common ones", () => {
+    expect(overused(["I love chicken and I love rice", "They would love that, they would, they would"])).toEqual([{ word: "love", count: 3 }]);
+  });
+  it("lists unclear words, but not short words or a recording that does not match", () => {
+    const heard = readSounds([{ word: "The", score: 5 }, { word: "Delicious,", score: 14 }, { word: "vegetables", score: 61 }, { word: "delicious", score: 40 }, { word: "coffee", score: 100 }, { word: "kitchen", score: 99 }]);
+    expect(heard).toEqual({ score: 63, checked: 5, weak: [{ word: "delicious", score: 14 }] });
+    expect(readSounds([{ word: "nothing", score: 10 }, { word: "matches", score: 30 }])).toBeNull();
+    expect(weakWords([heard, null, { score: 80, checked: 9, weak: [{ word: "colour", score: 9 }, { word: "delicious", score: 50 }] }]).map((w) => w.word)).toEqual(["colour", "delicious"]);
+    expect(withoutFillers("Um, I like, uh, tea and umbrellas.")).toBe("I like, tea and umbrellas.");
   });
 });
 

@@ -30,13 +30,13 @@ function speechConfig(): sdk.SpeechConfig {
 }
 
 /** Rejects if Azure takes too long. */
-async function withTimeout<T>(work: Promise<T>): Promise<T> {
+async function withTimeout<T>(work: Promise<T>, limit = TIMEOUT_MS): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       work,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS);
+        timer = setTimeout(() => reject(new Error("timeout")), limit);
       }),
     ]);
   } finally {
@@ -101,9 +101,65 @@ export async function assess(wav: ArrayBuffer, text: string): Promise<AzureResul
   }
 }
 
+/** A long answer can take about half its own length to check. */
+const LONG_TIMEOUT_MS = 75_000;
+
+/**
+ * Scores how clearly each word of a longer answer was said, from 0 to 100.
+ * Indian English is used on purpose: a normal Indian accent scores near 100, and
+ * only words that are really unclear score low.
+ */
+export async function assessWords(
+  wav: ArrayBuffer,
+  text: string,
+): Promise<{ word: string; score: number }[]> {
+  const speech = speechConfig();
+  speech.speechRecognitionLanguage = "en-IN";
+  const recognizer = new sdk.SpeechRecognizer(speech, sdk.AudioConfig.fromWavFileInput(Buffer.from(wav)));
+  sdk.PronunciationAssessmentConfig.fromJSON(
+    JSON.stringify({ referenceText: text, gradingSystem: "HundredMark", granularity: "Word", enableMiscue: false }),
+  ).applyTo(recognizer);
+
+  const words: { word: string; score: number }[] = [];
+  try {
+    await withTimeout(
+      new Promise<void>((resolve, reject) => {
+        recognizer.recognized = (_, { result }) => {
+          const json = result.properties.getProperty(sdk.PropertyId.SpeechServiceResponse_JsonResult);
+          for (const { Word, PronunciationAssessment } of (JSON.parse(json || "{}") as WordResult).NBest?.[0]?.Words ?? []) {
+            const score = PronunciationAssessment?.AccuracyScore;
+            if (score !== undefined) words.push({ word: Word, score: Math.round(score) });
+          }
+        };
+        recognizer.sessionStopped = () => resolve();
+        recognizer.canceled = (_, event) => {
+          if (event.reason !== sdk.CancellationReason.Error) return resolve();
+          console.error("Azure cancelled the request:", event.errorDetails);
+          reject(cancelled(event.errorCode));
+        };
+        recognizer.startContinuousRecognitionAsync(undefined, reject);
+      }),
+      LONG_TIMEOUT_MS,
+    );
+    return words;
+  } catch (error) {
+    throw toServiceError(error);
+  } finally {
+    recognizer.close();
+  }
+}
+
+type WordResult = {
+  NBest?: { Words?: { Word: string; PronunciationAssessment?: { AccuracyScore?: number } }[] }[];
+};
+
 function fromCancellation(details: sdk.CancellationDetails): ServiceError {
   console.error("Azure cancelled the request:", details.errorDetails);
-  switch (details.ErrorCode) {
+  return cancelled(details.ErrorCode);
+}
+
+function cancelled(code: sdk.CancellationErrorCode): ServiceError {
+  switch (code) {
     case sdk.CancellationErrorCode.AuthenticationFailure:
     case sdk.CancellationErrorCode.Forbidden:
       return new ServiceError(

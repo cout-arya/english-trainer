@@ -1,37 +1,48 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { continueTalk, openWithMemory, reviewTalk } from "@/lib/ai/talk";
+import { Prisma } from "@/generated/prisma/client";
+import { MENTOR, writeLesson } from "@/lib/ai/lesson";
+import { analyseTalk } from "@/lib/ai/report";
+import { continueTalk, openWithMemory } from "@/lib/ai/talk";
 import { db } from "@/lib/db";
 import type { Day } from "@/lib/review";
+import { assessWords } from "@/lib/speech/azure";
 import { transcribe } from "@/lib/speech/deepgram";
 import { DEFAULT_FILLERS, measureSpeech } from "@/lib/speech/metrics";
 import { NothingHeard } from "@/lib/speech/nothing-heard";
 import { speak } from "@/lib/speech/voice";
+import type { Kind, Lesson, Mistake, ReportText, Sounds, SpokenAnswer } from "./report";
+import { readSounds, withoutFillers } from "./sounds";
 import { findPartner, findTopic, MAX_ANSWERS, TOPICS, type Partner, type TalkTurn, type Topic } from "./topics";
 
 export const VOICE_RATE = "-8%";
 const MEMORIES_KEPT = 12;
-/** Too little to review. A correction here would only discourage. */
-const MIN_WORDS_TO_REVIEW = 12;
+/** Too little to report on. Corrections here would only discourage. */
+const MIN_WORDS_TO_REPORT = 12;
 
-const turnFields = { id: true, speaker: true, text: true, starters: true, speechMs: true, words: true } as const;
+
+export type StoredTurn = TalkTurn & SpokenAnswer;
 
 export type Talk = {
   id: string;
   topic: Topic;
   partner: Partner;
+  day: Day;
   ended: boolean;
+  turns: StoredTurn[];
+  /** What went well. */
   praise: string | null;
-  turns: TalkTurn[];
-  corrections: { id: string; said: string; better: string; reason: string }[];
+  mistakes: Mistake[];
+  report: ReportText | null;
+  lesson: Lesson | null;
 };
 
 export async function readTalk(userId: string, id: string): Promise<Talk | null> {
   const row = await db().conversation.findFirst({
     where: { id, userId },
     include: {
-      turns: { orderBy: { position: "asc" }, select: turnFields },
-      corrections: { orderBy: { createdAt: "asc" }, select: { id: true, said: true, better: true, reason: true } },
+      turns: { orderBy: { position: "asc" } },
+      corrections: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
     },
   });
   if (!row) return null;
@@ -39,12 +50,22 @@ export async function readTalk(userId: string, id: string): Promise<Talk | null>
     id: row.id,
     topic: findTopic(row.topic) ?? TOPICS[0],
     partner: findPartner(row.partner),
+    day: row.day,
     ended: Boolean(row.endedAt),
     praise: row.praise,
-    turns: row.turns as TalkTurn[],
-    corrections: row.corrections,
+    turns: row.turns.map(({ id, speaker, text, starters, speechMs, words, longPauses, fillers, repeats, sounds }) => ({
+      id, speaker: speaker as TalkTurn["speaker"], text, starters, speechMs, words, longPauses, fillers, repeats,
+      sounds: sounds as Sounds | null,
+    })),
+    mistakes: row.corrections.map(({ id, turnId, kind, rule, said, better, reason }) => ({
+      id, turnId, kind: kind as Kind, rule, said, better, reason,
+    })),
+    report: row.report as ReportText | null,
+    lesson: row.lesson as Lesson | null,
   };
 }
+
+const spokenTurns = (talk: Talk) => talk.turns.filter((t) => t.speaker === "learner");
 
 /** Starts a talk. The first line is ready at once unless there is a memory to use. */
 export async function startTalk(
@@ -73,12 +94,18 @@ export async function startTalk(
   return id;
 }
 
+/** Longest wait for a voice. After this the text goes first, and the voice follows. */
+const VOICE_WAIT_MS = 3000;
+
 /** The partner's voice as text that fits in JSON, or `null` if it is not ready. */
 const voiceFor = (text: string, partner: Partner): Promise<string | null> =>
-  speak(text, { voice: partner.voice, rate: VOICE_RATE })
-    .then((stream) => new Response(stream).arrayBuffer())
-    .then((audio) => Buffer.from(audio).toString("base64"))
-    .catch(() => null);
+  Promise.race([
+    speak(text, { voice: partner.voice, rate: VOICE_RATE })
+      .then((stream) => new Response(stream).arrayBuffer())
+      .then((audio) => Buffer.from(audio).toString("base64"))
+      .catch(() => null),
+    new Promise<null>((resolve) => setTimeout(resolve, VOICE_WAIT_MS, null)),
+  ]);
 
 /**
  * Writes down what the learner said and gets the partner's reply. The slow steps
@@ -99,7 +126,7 @@ export async function answerInTalk(
   if (!talk || talk.ended) return null;
   const { transcript, words } = await heard;
   if (!transcript.trim()) throw new NothingHeard("I didn't hear any words. Take your time and try again.");
-  const { speechMs, words: count, longPauses, fillers } = measureSpeech(words, profile?.fillerWords ?? DEFAULT_FILLERS);
+  const { speechMs, words: count, longPauses, fillers, repeats } = measureSpeech(words, profile?.fillerWords ?? DEFAULT_FILLERS);
 
   const answers = talk.turns.filter((t) => t.speaker === "learner").length + 1;
   const last = answers >= MAX_ANSWERS;
@@ -120,7 +147,7 @@ export async function answerInTalk(
     // One statement, so both lines are saved or neither is.
     db().turn.createMany({
       data: [
-        { ...said, conversationId: id, position, longPauses, fillers },
+        { ...said, conversationId: id, position, longPauses, fillers, repeats },
         { ...next, conversationId: id, position: position + 1 },
       ],
     }),
@@ -128,24 +155,49 @@ export async function answerInTalk(
   return { turns: [said, next], last, voice };
 }
 
-/**
- * Ends a talk and reviews it. The talk still ends if the review fails, and the
- * learner can ask for the review again.
- */
+/** Ends a talk. Its report is made afterwards, and can be asked for again. */
 export async function finishTalk(userId: string, id: string): Promise<void> {
-  const talk = await readTalk(userId, id);
-  if (!talk || talk.praise) return;
   await db().conversation.updateMany({ where: { id, userId, endedAt: null }, data: { endedAt: new Date() } });
+}
 
-  const spoken = talk.turns.filter((t) => t.speaker === "learner");
-  if (spoken.reduce((sum, t) => sum + t.words, 0) < MIN_WORDS_TO_REVIEW) return;
+/** Checks how clearly one answer was said. The recording is not kept. */
+export async function checkSounds(userId: string, id: string, turnId: string, wav: ArrayBuffer): Promise<boolean> {
+  const turn = await db().turn.findFirst({
+    where: { id: turnId, speaker: "learner", conversation: { id, userId } },
+    select: { text: true, sounds: true },
+  });
+  if (!turn) return false;
+  if (turn.sounds) return true;
+  const sounds = readSounds(await assessWords(wav, withoutFillers(turn.text)));
+  if (sounds) await db().turn.update({ where: { id: turnId }, data: { sounds } });
+  return true;
+}
 
-  const { praise, corrections, remember } = await reviewTalk(talk.partner, talk.turns);
+export const enoughToReport = (turns: Pick<TalkTurn, "speaker" | "words">[]) =>
+  turns.reduce((sum, t) => sum + (t.speaker === "learner" ? t.words : 0), 0) >= MIN_WORDS_TO_REPORT;
+
+/** Finds every mistake in a finished talk and saves the report, once. */
+export async function makeReport(userId: string, id: string): Promise<boolean> {
+  const talk = await readTalk(userId, id);
+  if (!talk?.ended || !enoughToReport(talk.turns)) return false;
+  if (talk.report) return true;
+
+  const { mistakes, natural, swaps, strengths, remember } = await analyseTalk(talk.turns);
+  const report: ReportText = { natural, swaps };
   await db().$transaction(async (tx) => {
-    // Only the first review counts, even if the button is pressed twice.
-    const first = await tx.conversation.updateMany({ where: { id, userId, praise: null }, data: { praise } });
+    // Only the first report counts, even if two were being made at once.
+    const first = await tx.conversation.updateMany({
+      where: { id, userId, report: { equals: Prisma.DbNull } },
+      data: { report, praise: strengths.join(" ") },
+    });
     if (!first.count) return;
-    await tx.correction.createMany({ data: corrections.map((c) => ({ ...c, userId, conversationId: id })) });
+    // Talks from before full reports had up to three corrections.
+    await tx.correction.deleteMany({ where: { conversationId: id } });
+    await tx.correction.createMany({
+      data: mistakes.map((m, position) => ({ ...m, position, userId, conversationId: id })),
+    });
+    // Those older talks have already been remembered.
+    if (talk.praise) return;
     await tx.memory.createMany({ data: remember.map((text) => ({ text, userId })) });
     const old = await tx.memory.findMany({
       where: { userId },
@@ -155,25 +207,51 @@ export async function finishTalk(userId: string, id: string): Promise<void> {
     });
     await tx.memory.deleteMany({ where: { id: { in: old.map((m) => m.id) } } });
   });
+  return true;
 }
 
-export const enoughToReview = (turns: TalkTurn[]) =>
-  turns.reduce((sum, t) => sum + (t.speaker === "learner" ? t.words : 0), 0) >= MIN_WORDS_TO_REVIEW;
+/** Writes the mentor's lesson about a finished report, once. */
+export async function makeLesson(userId: string, id: string): Promise<boolean> {
+  const talk = await readTalk(userId, id);
+  if (!talk?.report) return false;
+  if (talk.lesson) return true;
+  const lesson = await writeLesson({
+    strengths: talk.praise ?? "",
+    mistakes: talk.mistakes,
+    text: talk.report,
+    answers: spokenTurns(talk),
+  });
+  await db().conversation.updateMany({ where: { id, userId, lesson: { equals: Prisma.DbNull } }, data: { lesson } });
+  return true;
+}
 
 export const readMemories = async (userId: string): Promise<string[]> =>
   (await db().memory.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 6 })).map((m) => m.text);
 
 export const forgetMemories = (userId: string) => db().memory.deleteMany({ where: { userId } });
 
-export type PastTalk = { id: string; topic: string; day: Day; ended: boolean; speechMs: number };
+export type PastTalk = {
+  id: string;
+  topic: string;
+  day: Day;
+  ended: boolean;
+  speechMs: number;
+  /** `null` until the report is ready. */
+  mistakes: number | null;
+};
 
-/** Recent talks in which the learner said something, newest first. */
-export async function recentTalks(userId: string, take = 8): Promise<PastTalk[]> {
+/** Talks in which the learner said something, newest first. */
+export async function pastTalks(userId: string, { take, skip = 0 }: { take: number; skip?: number }): Promise<PastTalk[]> {
   const rows = await db().conversation.findMany({
     where: { userId, turns: { some: { speaker: "learner" } } },
-    orderBy: { startedAt: "desc" },
+    orderBy: [{ startedAt: "desc" }, { id: "asc" }],
     take,
-    include: { turns: { where: { speaker: "learner" }, select: { speechMs: true } } },
+    skip,
+    select: {
+      id: true, topic: true, day: true, endedAt: true, report: true,
+      turns: { where: { speaker: "learner" }, select: { speechMs: true } },
+      _count: { select: { corrections: true } },
+    },
   });
   return rows.map((row) => ({
     id: row.id,
@@ -181,11 +259,19 @@ export async function recentTalks(userId: string, take = 8): Promise<PastTalk[]>
     day: row.day,
     ended: Boolean(row.endedAt),
     speechMs: row.turns.reduce((sum, t) => sum + t.speechMs, 0),
+    mistakes: row.report ? row._count.corrections : null,
   }));
 }
 
-/** Text and voice for something the partner says, only for its own learner. */
-export async function spokenText(userId: string, kind: string, id: string) {
+export const VOICE_KINDS = ["turn", "correction", "natural", "lesson", "word"] as const;
+export type VoiceKind = (typeof VOICE_KINDS)[number];
+
+/** Text and voice for anything the app says aloud, only for its own learner. */
+export async function spokenText(
+  userId: string,
+  kind: VoiceKind,
+  id: string,
+): Promise<{ text: string; voice: string } | null> {
   if (kind === "turn") {
     const turn = await db().turn.findFirst({
       where: { id, speaker: "partner", conversation: { userId } },
@@ -193,6 +279,21 @@ export async function spokenText(userId: string, kind: string, id: string) {
     });
     return turn && { text: turn.text, voice: findPartner(turn.conversation.partner).voice };
   }
-  const correction = await db().correction.findFirst({ where: { id, userId } });
-  return correction && { text: correction.better, voice: findPartner("").voice };
+  let text: string | undefined;
+  if (kind === "correction") {
+    text = (await db().correction.findFirst({ where: { id, userId } }))?.better;
+  } else if (kind === "natural") {
+    const turn = await db().turn.findFirst({
+      where: { id, conversation: { userId } },
+      select: { conversation: { select: { report: true } } },
+    });
+    text = (turn?.conversation.report as ReportText | null)?.natural[id];
+  } else {
+    // The mentor's parts and words are numbered: "talk id.2".
+    const [talkId, number] = id.split(".");
+    const talk = await db().conversation.findFirst({ where: { id: talkId, userId }, select: { lesson: true } });
+    const lesson = talk?.lesson as Lesson | null | undefined;
+    text = kind === "lesson" ? lesson?.parts[Number(number)]?.text : lesson?.sounds[Number(number)]?.word;
+  }
+  return text ? { text, voice: MENTOR.voice } : null;
 }

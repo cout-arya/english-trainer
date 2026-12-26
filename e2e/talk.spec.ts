@@ -35,14 +35,44 @@ test("talks by itself, offers help, and ends with a report", async ({ page, cont
   await page.getByText("What we said so far").click();
   await expect(page.getByText("I built the payment screen for a shopping app.")).toBeVisible();
 
+  // Azure's sound check has no stand-in, so its result is put in the database.
+  await query(`UPDATE "turn" SET "sounds" = '{"score":85,"checked":20,"weak":[{"word":"payment","score":30}]}' WHERE "speaker" = 'learner' AND "conversationId" IN (SELECT "id" FROM "conversation" WHERE "userId" = 'tara')`);
   await page.getByRole("button", { name: "End the talk" }).click();
   await expect(page.getByRole("heading", { name: "You spoke for 1 min 10 sec" })).toBeVisible();
   await expect(page.getByText("You explained your app clearly.")).toBeVisible();
-  await expect(page.getByTestId("corrections").getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByTestId("corrections")).toContainText("I built the payment screen by myself");
-  await page.getByRole("button", { name: "Hear it" }).click();
-  await expect(page.getByRole("button", { name: "Playing" })).toBeVisible();
+
+  // The mistakes are marked in the talk and explained below, and invented ones are not shown.
+  const talk = page.getByRole("region", { name: "Your whole conversation" });
+  await expect(talk.getByRole("link")).toHaveText([/I built the payment screen.*1/, /a shopping app.*2/]);
+  await expect(talk.getByText("I built the payment screen for an online shopping app.")).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Grammar and sentences/ })).toContainText("I have built the payment screen");
+  await expect(page.getByRole("region", { name: /^Vocabulary/ })).toContainText("an online shopping app");
+  await expect(page.getByRole("region", { name: /^Fluency and confidence/ })).toContainText("70 seconds on average");
+  await expect(page.getByText("This must never be shown")).toBeHidden();
+
+  // The mentor talks through every part without another click.
+  await page.getByRole("button", { name: "Listen to my mentor" }).click();
+  await expect(page.getByTestId("mentor-part")).toHaveText("Part 1 of 4: Hello");
+  await expect(page.getByTestId("mentor-part")).toHaveText("Part 2 of 4: Finished work", { timeout: 10_000 });
+  await page.getByRole("button", { name: "Pause" }).click();
   await page.screenshot({ path: "test-results/talk-report.png", fullPage: true });
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByTestId("mentor-part")).toHaveText("Part 3 of 4: Words to say clearly");
+  await expect(page.getByRole("region", { name: /^Pronunciation/ })).toContainText("say PAY-ment");
+  await talk.getByRole("button", { name: "Hear myself" }).click();
+  await expect(talk.getByRole("button", { name: "Stop" })).toBeVisible();
+
+  // The report is stored, and opens again from the Reports page.
+  await page.getByRole("link", { name: "Reports", exact: true }).click();
+  await page.getByRole("link", { name: /My day.*2 mistakes explained/ }).click();
+  // It remembers where the lesson was stopped, until the page is loaded again.
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Listen to my mentor" })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await page.screenshot({ path: "test-results/talk-report-phone.png", fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   await page.getByRole("link", { name: "Talk again" }).click();
   await expect(page.getByText("The learner is building a shopping app.")).toBeVisible();
@@ -79,6 +109,9 @@ test("other people cannot open a talk", async ({ page, context, request }) => {
   await query('INSERT INTO "turn" ("id","conversationId","position","speaker","text") VALUES ($1,$2,0,$3,$4)', ["owners-turn", "owners-talk", "partner", "A private line"]);
   expect((await request.get("/api/voice/turn/owners-turn")).status()).toBe(401);
   await signIn(context, "visitor");
+  await query('INSERT INTO "correction" ("id","userId","conversationId","said","better","reason") VALUES ($1,$2,$3,$4,$5,$6)', ["owners-fix", "owner", "owners-talk", "a", "b", "c"]);
+  expect((await page.request.get("/api/voice/correction/owners-fix")).status()).toBe(404);
+  expect((await page.request.post("/api/talk/owners-talk/report")).status()).toBe(404);
   await page.goto("/talk/owners-talk");
   await expect(page.getByText("A private line")).toBeHidden();
   expect((await page.request.get("/api/voice/turn/owners-turn")).status()).toBe(404);

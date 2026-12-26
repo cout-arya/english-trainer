@@ -4,13 +4,13 @@ import { Suspense } from "react";
 import { forgetEverything } from "@/app/talk-actions";
 import { NeedsAccount } from "@/components/account/needs-account";
 import { SubmitButton } from "@/components/account/submit-button";
+import { TalkList } from "@/components/talk/talk-list";
 import { TopicPicker } from "@/components/talk/topic-picker";
 import { requireUser } from "@/lib/accounts/user";
 import { geminiConnected } from "@/lib/ai/gemini";
 import { azureConnected } from "@/lib/speech/azure";
 import { deepgramConnected } from "@/lib/speech/deepgram";
-import { showDay, showLength } from "@/lib/talk/show";
-import { readMemories, recentTalks } from "@/lib/talk/store";
+import { pastTalks, readMemories } from "@/lib/talk/store";
 
 export const metadata: Metadata = {
   title: "Talk",
@@ -40,7 +40,7 @@ async function Talk() {
     !geminiConnected() && "Gemini",
     !azureConnected() && "Azure Speech",
   ].filter((name): name is string => Boolean(name));
-  const [talks, memories] = await Promise.all([recentTalks(user.id), readMemories(user.id)]);
+  const [talks, memories] = await Promise.all([pastTalks(user.id, { take: 3 }), readMemories(user.id)]);
 
   return (
     <>
@@ -54,20 +54,9 @@ async function Talk() {
 
       {talks.length > 0 && (
         <section aria-labelledby="past" className="mt-16 max-w-3xl">
-          <h2 id="past" className="font-display text-3xl font-semibold">Your talks</h2>
-          <ul className="mt-4 border-t border-line">
-            {talks.map((talk) => (
-              <li key={talk.id} className="border-b border-line">
-                <Link href={`/talk/${talk.id}`} className="flex flex-wrap items-baseline justify-between gap-x-8 py-4 hover:bg-tint">
-                  <span className="text-lg font-bold underline underline-offset-4">{talk.topic}</span>
-                  <span className="text-soft">
-                    {talk.ended ? "" : "Not finished, "}
-                    {showDay(talk.day)}, you spoke for {showLength(talk.speechMs)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <h2 id="past" className="font-display text-3xl font-semibold">Your last talks</h2>
+          <TalkList talks={talks} />
+          <Link href="/reports" className="btn-quiet mt-5 inline-flex items-center">See all my reports</Link>
         </section>
       )}
 

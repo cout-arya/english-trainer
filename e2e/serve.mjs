@@ -38,14 +38,26 @@ createServer(async (request, response) => {
   const { properties } = JSON.parse(body).response_format.schema;
   const answer = properties.starters
     ? { reply: "That sounds useful. Who did you build it for?", starters: ["I built it for", "It was for..."] }
-    : properties.corrections
+    : properties.mistakes
     ? {
-        praise: "You explained your app clearly.",
-        corrections: [
-          { said: "I built the payment screen", better: "I built the payment screen by myself", reason: "This shows your part." },
-          { said: "words nobody said", better: "This must never be shown", reason: "It is invented." },
-        ],
+        mistakes: body.includes("ALREADY FOUND")
+          ? [{ line: 1, said: "a shopping app", better: "an online shopping app", kind: "vocabulary", rule: "clear words", reason: "This is easier to picture." }]
+          : [
+              { line: 1, said: "I built the payment screen", better: "I have built the payment screen", kind: "grammar", rule: "finished work", reason: "It is finished now." },
+              { line: 1, said: "words nobody said", better: "This must never be shown", kind: "grammar", rule: "x", reason: "It is invented." },
+            ],
+      }
+    : properties.lines
+    ? {
+        lines: [{ line: 1, natural: "I built the payment screen for an online shopping app." }],
+        strengths: ["You explained your app clearly."],
+        swaps: [],
         remember: ["The learner is building a shopping app."],
+      }
+    : properties.parts
+    ? {
+        parts: ["Hello", "Finished work", "Your task"].map((title) => ({ title, text: `${title}. This is part of the lesson.` })),
+        sounds: [{ word: "payment", like: "PAY-ment", tip: "Make the first part longer." }],
       }
     : properties.questions
     ? { questions: Array.from({ length: 12 }, (_, i) => ({ type: "project", text: `Test question ${i + 1} about your app?`, source: "resume", quote: "food ordering app" })) }

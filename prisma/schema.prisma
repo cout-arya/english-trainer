@@ -198,8 +198,12 @@ model Conversation {
   day       String
   startedAt DateTime  @default(now())
   endedAt   DateTime?
-  /// One thing the learner did well. Empty until the talk has been reviewed.
+  /// One thing the learner did well.
   praise    String?
+  /// Everything in the report except the mistakes. Empty until it is ready.
+  report    Json?
+  /// The mentor's spoken lesson about the report. Empty until it is ready.
+  lesson    Json?
 
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   turns       Turn[]
@@ -223,6 +227,9 @@ model Turn {
   words          Int      @default(0)
   longPauses     Int      @default(0)
   fillers        Int      @default(0)
+  repeats        Int      @default(0)
+  /// How clearly the words were said: { "score", "checked", "weak": [...] }
+  sounds         Json?
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
@@ -230,11 +237,17 @@ model Turn {
   @@map("turn")
 }
 
-/// A sentence the learner said, with a better version. Used again in quests.
+/// One mistake the learner made, with a better version. Used again in quests.
 model Correction {
   id             String   @id @default(cuid())
   userId         String
   conversationId String?
+  turnId         String?
+  /// grammar, vocabulary or sentence
+  kind           String   @default("grammar")
+  /// The point to learn, such as "a or an"
+  rule           String   @default("")
+  position       Int      @default(0)
   said           String
   better         String
   reason         String

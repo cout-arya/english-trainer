@@ -34,14 +34,19 @@ const reply = z.object({
   ),
 });
 
-type Request<T extends z.ZodType> = { rules: string; input: string; schema: T };
+type Request<T extends z.ZodType> = {
+  rules: string;
+  input: string;
+  schema: T;
+  thinking?: "minimal" | "low" | "medium";
+};
 
 class Busy extends Error {}
 
 /** Asks one model once. The answer is checked against the schema. */
 async function ask<T extends z.ZodType>(
   model: string,
-  { rules, input, schema }: Request<T>,
+  { rules, input, schema, thinking = "minimal" }: Request<T>,
   answered: AbortSignal,
 ): Promise<z.infer<T>> {
   try {
@@ -57,7 +62,7 @@ async function ask<T extends z.ZodType>(
         body: JSON.stringify({
           model,
           store: false,
-          generation_config: { thinking_level: "minimal" },
+          generation_config: { thinking_level: thinking },
           system_instruction: rules,
           input,
           response_format: { type: "text", mime_type: "application/json", schema: z.toJSONSchema(schema) },
@@ -118,11 +123,38 @@ export async function askGemini<T extends z.ZodType>({
   try {
     return await Promise.any(tries);
   } catch (problem) {
-    const problems = (problem as AggregateError).errors;
-    const known = problems.find((p) => p instanceof ServiceError);
-    if (known) throw known;
-    throw problems.some((p) => p instanceof Busy)
-      ? new ServiceError("limit", "The free Gemini limit was reached. Wait a minute and try again.")
-      : new ServiceError("unavailable", "Gemini did not give a usable answer. Try again in a moment.");
+    throw explain((problem as AggregateError).errors);
   }
+}
+
+/** Turns what went wrong into one message for the learner. */
+function explain(problems: unknown[]): ServiceError {
+  const known = problems.find((p) => p instanceof ServiceError);
+  if (known) return known;
+  return problems.some((p) => p instanceof Busy)
+    ? new ServiceError("limit", "The free Gemini limit was reached. Wait a minute and try again.")
+    : new ServiceError("unavailable", "Gemini did not give a usable answer. Try again in a moment.");
+}
+
+/** Two models that notice different things, for work where nothing should be missed. */
+const PAIR = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+/** Once one has answered, the other gets this much longer. */
+const GRACE_MS = 12_000;
+
+/** Asks two models the same thing and returns every good answer, at least one. */
+export async function askBoth<T extends z.ZodType>(request: Request<T>): Promise<z.infer<T>[]> {
+  if (!geminiConnected()) return [await askGemini(request)];
+  const done = new AbortController();
+  const answers: z.infer<T>[] = [];
+  const tries = PAIR.map((model) => ask(model, request, done.signal).then((answer) => void answers.push(answer)));
+  try {
+    await Promise.any(tries);
+  } catch (problem) {
+    const reason = explain((problem as AggregateError).errors);
+    if (reason.code === "bad_key") throw reason;
+    return [await askGemini(request)];
+  }
+  await Promise.race([Promise.allSettled(tries), pause(GRACE_MS)]);
+  done.abort();
+  return answers;
 }

@@ -103,7 +103,7 @@ export type TalkTurn = {
   words: number;
 };
 
-/** Longest single recording. The partner's question comes round again anyway. */
-export const TURN_MS = 60_000;
+/** Longest single answer. Long answers are good practice, so this is generous. */
+export const TURN_MS = 120_000;
 /** After this many answers the partner brings the talk to a friendly end. */
 export const MAX_ANSWERS = 25;

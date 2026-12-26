@@ -10,8 +10,14 @@ function connectionLimit(address: string): number {
   return Number(URL.parse(address)?.searchParams.get("connection_limit")) || 5;
 }
 
+/**
+ * Neon's address says "require", which this driver already treats as the
+ * strictest check. Saying so plainly stops a long warning at every start.
+ */
+const strict = (address: string) => address.replace(/([?&]sslmode=)(?:require|prefer|verify-ca)\b/, "$1verify-full");
+
 export function db(): PrismaClient {
-  const connectionString = process.env.DATABASE_URL ?? "";
+  const connectionString = strict(process.env.DATABASE_URL ?? "");
   return (kept.db ??= new PrismaClient({
     adapter: new PrismaPg({ connectionString, max: connectionLimit(connectionString) }),
   }));

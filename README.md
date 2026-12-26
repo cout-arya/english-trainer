@@ -4,7 +4,10 @@ A website that helps people speak English with confidence. Talk aloud about
 everyday life first, then get ready for job interviews.
 
 - **Talk** (`/talk`): a spoken conversation with an AI partner about simple
-  topics, with help when you are stuck and better sentences afterwards.
+  topics, with help when you are stuck.
+- **Reports** (`/reports`): every talk is kept with a full report. It marks each
+  mistake in grammar, vocabulary and pronunciation, measures fluency and
+  confidence, and has an AI mentor who explains it aloud like a lesson.
 - **Questions** (`/questions`): 60 interview questions, plus questions written
   from your resume and target job.
 - **Baseline test** (`/baseline`): four short recordings that give five starting
@@ -86,8 +89,9 @@ After an update that changes the database, run `npm run db:setup` again.
 2. Listen to the question, then speak. The microphone opens by itself, and closes
    when you stop for about 3 seconds. **I'm done** sends your answer sooner.
 3. Stuck? Press **Help me start** for two ways to begin.
-4. Press **End the talk** to see how long you spoke and up to three better
-   sentences.
+4. Press **End the talk**. The report takes about 10 to 20 seconds, and more on a
+   slow connection.
+5. Press **Listen to my mentor**, then use the numbers to find each mistake.
 
 Headphones help, because the microphone cannot then hear your partner.
 
@@ -119,7 +123,7 @@ Azure passes when it is correct at least 85% of the time and marks no more than
 - Your talks, saved resume and answer transcripts are sent to Google Gemini as text. On its
   free plan, Google may use them to improve its products.
 - What you say is sent to Deepgram, with its training option switched off.
-  Recordings of talks are not kept.
+  Azure checks your pronunciation. Recordings stay in your browser.
 - **Settings > Delete my account** removes all of it.
 - When Azure is connected, each recording is sent to Azure for scoring. The app
   does not save it on the server.
@@ -151,6 +155,8 @@ Azure passes when it is correct at least 85% of the time and marks no more than
 | `src/lib/accounts` | Settings, Google sign-in and the current user |
 | `src/lib/speech/metrics.ts` | Counts pace, pauses, fillers and repeats |
 | `src/lib/talk`, `src/lib/ai/talk.ts` | Topics, saving talks, and the partner's rules |
+| `src/lib/ai/report.ts`, `src/lib/talk/report.ts` | Finds and marks mistakes, and works out levels |
+| `src/lib/ai/lesson.ts` | The mentor's lesson |
 | `src/components/talk` | The conversation screen and report |
 | `src/lib/baseline.ts`, `src/lib/baseline-store.ts` | Baseline steps, measures and saving |
 | `src/lib/ai` | Gemini requests, with every reply checked |
