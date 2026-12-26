@@ -4,6 +4,12 @@ import { ServiceError } from "@/lib/service-error";
 
 export const geminiConnected = () => Boolean(process.env.GEMINI_API_KEY?.trim());
 
+// The address changes only in tests, which use a stand-in.
+const address = () => process.env.GEMINI_URL ?? "https://generativelanguage.googleapis.com";
+
+/** Connects ahead of time, so that the next question does not wait for it. */
+export const connectGemini = () => void fetch(address(), { method: "HEAD" }).catch(() => {});
+
 /** `after` is how long to wait, in milliseconds, before also asking this model. */
 type Attempt = { model: string; after: number };
 
@@ -51,8 +57,7 @@ async function ask<T extends z.ZodType>(
 ): Promise<z.infer<T>> {
   try {
     const response = await fetch(
-      // The address changes only in tests, which use a stand-in.
-      `${process.env.GEMINI_URL ?? "https://generativelanguage.googleapis.com"}/v1beta/interactions`,
+      `${address()}/v1beta/interactions`,
       {
         method: "POST",
         headers: {

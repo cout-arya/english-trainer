@@ -25,6 +25,8 @@ const voice = readFileSync("e2e/ship.wav");
 createServer(async (request, response) => {
   let body = "";
   for await (const chunk of request) body += request.url.startsWith("/v1/listen") ? "" : chunk;
+  // The app connects ahead of time, before it has anything to ask.
+  if (request.method === "HEAD") return response.end();
   if (request.url.startsWith("/cognitiveservices")) return response.end(voice);
   response.setHeader("content-type", "application/json");
   if (request.url.startsWith("/v1/listen")) {

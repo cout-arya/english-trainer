@@ -19,6 +19,14 @@ const strict = (address: string) => address.replace(/([?&]sslmode=)(?:require|pr
 export function db(): PrismaClient {
   const connectionString = strict(process.env.DATABASE_URL ?? "");
   return (kept.db ??= new PrismaClient({
-    adapter: new PrismaPg({ connectionString, max: connectionLimit(connectionString) }),
+    adapter: new PrismaPg({
+      connectionString,
+      max: connectionLimit(connectionString),
+      // Connecting to a distant database can take over a second, so connections
+      // stay open between answers in a talk, and dead ones are noticed.
+      idleTimeoutMillis: 4 * 60_000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
+    }),
   }));
 }

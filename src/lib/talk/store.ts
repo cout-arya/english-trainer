@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { MENTOR, writeLesson } from "@/lib/ai/lesson";
 import { analyseTalk } from "@/lib/ai/report";
+import { connectGemini } from "@/lib/ai/gemini";
 import { continueTalk, openWithMemory } from "@/lib/ai/talk";
 import { db } from "@/lib/db";
 import type { Day } from "@/lib/review";
@@ -10,16 +11,16 @@ import { assessWords } from "@/lib/speech/azure";
 import { transcribe } from "@/lib/speech/deepgram";
 import { DEFAULT_FILLERS, measureSpeech } from "@/lib/speech/metrics";
 import { NothingHeard } from "@/lib/speech/nothing-heard";
-import { speak } from "@/lib/speech/voice";
+import { connectVoice, speak } from "@/lib/speech/voice";
 import type { Kind, Lesson, Mistake, ReportText, Sounds, SpokenAnswer } from "./report";
 import { readSounds, withoutFillers } from "./sounds";
 import { findPartner, findTopic, MAX_ANSWERS, TOPICS, type Partner, type TalkTurn, type Topic } from "./topics";
+import { waitingRoom } from "./waiting";
 
 export const VOICE_RATE = "-8%";
 const MEMORIES_KEPT = 12;
 /** Too little to report on. Corrections here would only discourage. */
 const MIN_WORDS_TO_REPORT = 12;
-
 
 export type StoredTurn = TalkTurn & SpokenAnswer;
 
@@ -94,66 +95,108 @@ export async function startTalk(
   return id;
 }
 
-/** Longest wait for a voice. After this the text goes first, and the voice follows. */
-const VOICE_WAIT_MS = 3000;
+type Prepared = {
+  said: TalkTurn;
+  measured: Pick<SpokenAnswer, "longPauses" | "fillers" | "repeats">;
+  next: TalkTurn;
+  position: number;
+  last: boolean;
+};
 
-/** The partner's voice as text that fits in JSON, or `null` if it is not ready. */
-const voiceFor = (text: string, partner: Partner): Promise<string | null> =>
-  Promise.race([
-    speak(text, { voice: partner.voice, rate: VOICE_RATE })
-      .then((stream) => new Response(stream).arrayBuffer())
-      .then((audio) => Buffer.from(audio).toString("base64"))
-      .catch(() => null),
-    new Promise<null>((resolve) => setTimeout(resolve, VOICE_WAIT_MS, null)),
-  ]);
+/** Replies made while the learner was pausing. */
+const early = waitingRoom<Prepared | null>("replies", 60_000);
+/** Voices already on their way from Azure. One that nobody plays is stopped. */
+const voices = waitingRoom<ReadableStream<Uint8Array>>("voices", 60_000, (voice) => {
+  voice.then((stream) => stream.cancel()).catch(() => {});
+});
+
+const ownKey = (userId: string, ...parts: string[]) => [userId, ...parts].join(" ");
 
 /**
- * Writes down what the learner said and gets the partner's reply. The slow steps
- * overlap where they can, because a long wait would break the talk.
+ * Writes down what the learner said and gets the partner's reply, without saving
+ * them. The slow steps overlap, because a long wait would break the talk.
  */
-export async function answerInTalk(
+async function prepareAnswer(
   userId: string,
   id: string,
   speech: ArrayBuffer,
-): Promise<{ turns: TalkTurn[]; last: boolean; voice: string | null } | null> {
+  dropped?: AbortSignal,
+): Promise<Prepared | null> {
   const heard = transcribe(speech);
   // Handled below. This stops a warning if the talk turns out to be over.
   heard.catch(() => {});
+  connectGemini();
+  connectVoice();
   const [talk, profile] = await Promise.all([
     readTalk(userId, id),
     db().profile.findUnique({ where: { userId }, select: { fillerWords: true } }),
   ]);
   if (!talk || talk.ended) return null;
   const { transcript, words } = await heard;
+  dropped?.throwIfAborted();
   if (!transcript.trim()) throw new NothingHeard("I didn't hear any words. Take your time and try again.");
   const { speechMs, words: count, longPauses, fillers, repeats } = measureSpeech(words, profile?.fillerWords ?? DEFAULT_FILLERS);
 
-  const answers = talk.turns.filter((t) => t.speaker === "learner").length + 1;
-  const last = answers >= MAX_ANSWERS;
+  const last = spokenTurns(talk).length + 1 >= MAX_ANSWERS;
   const reply = await continueTalk({
     partner: talk.partner,
     topic: talk.topic,
     lines: [...talk.turns, { speaker: "learner", text: transcript }],
     last,
   });
-
-  const position = talk.turns.length;
-  const said: TalkTurn = { id: randomUUID(), speaker: "learner", text: transcript, starters: [], speechMs, words: count };
+  dropped?.throwIfAborted();
   const next: TalkTurn = {
     id: randomUUID(), speaker: "partner", text: reply.text, starters: last ? [] : reply.starters, speechMs: 0, words: 0,
   };
-  const [voice] = await Promise.all([
-    voiceFor(reply.text, talk.partner),
-    // One statement, so both lines are saved or neither is.
-    db().turn.createMany({
-      data: [
-        { ...said, conversationId: id, position, longPauses, fillers, repeats },
-        { ...next, conversationId: id, position: position + 1 },
-      ],
-    }),
-  ]);
-  return { turns: [said, next], last, voice };
+  // The browser asks for this voice as soon as it has the text.
+  voices.put(ownKey(userId, next.id), speak(next.text, { voice: talk.partner.voice, rate: VOICE_RATE }));
+  return {
+    said: { id: randomUUID(), speaker: "learner", text: transcript, starters: [], speechMs, words: count },
+    measured: { longPauses, fillers, repeats },
+    next,
+    position: talk.turns.length,
+    last,
+  };
 }
+
+/** Starts on a reply during a pause. `dropped` ends it if the learner goes on. */
+export async function prepareEarly(
+  userId: string,
+  id: string,
+  key: string,
+  speech: ArrayBuffer,
+  dropped: AbortSignal,
+): Promise<void> {
+  const work = prepareAnswer(userId, id, speech, dropped);
+  early.put(ownKey(userId, id, key), work);
+  // A problem here is not shown. The answer is then worked out again.
+  await work.catch(() => {});
+}
+
+/** Saves what the learner said and the partner's reply. `key` names early work on it. */
+export async function answerInTalk(
+  userId: string,
+  id: string,
+  speech: ArrayBuffer,
+  key?: string | null,
+): Promise<{ turns: TalkTurn[]; last: boolean } | null> {
+  const ready = key ? await early.take(ownKey(userId, id, key))?.catch(() => null) : null;
+  const prepared = ready ?? (await prepareAnswer(userId, id, speech));
+  if (!prepared) return null;
+  const { said, measured, next, position, last } = prepared;
+  // One statement, so both lines are saved or neither is.
+  await db().turn.createMany({
+    data: [
+      { ...said, ...measured, conversationId: id, position },
+      { ...next, conversationId: id, position: position + 1 },
+    ],
+  });
+  return { turns: [said, next], last };
+}
+
+/** The voice for a reply, if it is already on its way. */
+export const voiceOnItsWay = (userId: string, turnId: string) =>
+  voices.take(ownKey(userId, turnId))?.catch(() => null) ?? null;
 
 /** Ends a talk. Its report is made afterwards, and can be asked for again. */
 export async function finishTalk(userId: string, id: string): Promise<void> {

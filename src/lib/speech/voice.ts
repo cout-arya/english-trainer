@@ -5,6 +5,15 @@ import { azureConnected } from "./azure";
 const escapeXml = (text: string) =>
   text.replace(/[<>&'"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// The address changes only in tests, which use a stand-in.
+const address = () =>
+  process.env.AZURE_VOICE_URL ?? `https://${process.env.AZURE_SPEECH_REGION!.trim()}.tts.speech.microsoft.com`;
+
+/** Connects ahead of time, so that the next voice does not wait for it. */
+export const connectVoice = () => {
+  if (azureConnected()) void fetch(address(), { method: "HEAD" }).catch(() => {});
+};
+
 /**
  * Says `text` in an Indian English voice. Returns the MP3 as a stream, so that
  * it can start playing before the whole sentence is ready.
@@ -19,12 +28,10 @@ export async function speak(
       "Azure Speech is not connected. Add the key and region to .env.local, then restart the app.",
     );
   }
-  const region = process.env.AZURE_SPEECH_REGION!.trim();
   let response: Response;
   try {
     response = await fetch(
-      // The address changes only in tests, which use a stand-in.
-      `${process.env.AZURE_VOICE_URL ?? `https://${region}.tts.speech.microsoft.com`}/cognitiveservices/v1`,
+      `${address()}/cognitiveservices/v1`,
       {
         method: "POST",
         headers: {

@@ -91,9 +91,12 @@ describe("a talk", () => {
   });
   it("saves what was said and replies with two ways to begin", async () => {
     const id = await start();
-    const { turns, last, voice } = (await store.answerInTalk("asha", id, wav))!;
+    const { turns, last } = (await store.answerInTalk("asha", id, wav))!;
     expect(last).toBe(false);
-    expect(Buffer.from(voice!, "base64").toString()).toBe("mp3");
+    // The voice is already on its way, once, and only for its own learner.
+    expect(store.voiceOnItsWay("ravi", turns[1].id)).toBeNull();
+    expect(await new Response(await store.voiceOnItsWay("asha", turns[1].id)).text()).toBe("mp3");
+    expect(store.voiceOnItsWay("asha", turns[1].id)).toBeNull();
     expect(turns).toMatchObject([
       { speaker: "learner", text: fake.transcript, words: 15 },
       { speaker: "partner", text: LINE.reply, starters: ["I ate…", "For lunch…"] },
@@ -109,6 +112,29 @@ describe("a talk", () => {
     fake.gemini = () => new Response("{}", { status: 503 });
     await expect(store.answerInTalk("asha", id, wav)).rejects.toThrow("Gemini");
     expect((await store.readTalk("asha", id))!.turns).toHaveLength(1);
+  });
+  it("uses a reply prepared during the pause, and saves nothing until the answer is sent", async () => {
+    const id = await start();
+    const going = new AbortController().signal;
+    await store.prepareEarly("asha", id, "k1", wav, going);
+    expect(fake.inputs).toHaveLength(1);
+    expect((await store.readTalk("asha", id))!.turns).toHaveLength(1);
+    expect((await store.answerInTalk("asha", id, wav, "k1"))!.turns[0].text).toBe(fake.transcript);
+    expect(fake.inputs).toHaveLength(1);
+    expect((await store.readTalk("asha", id))!.turns).toHaveLength(3);
+  });
+  it("works the answer out again when the early work was dropped, failed or is unknown", async () => {
+    const id = await start();
+    await store.prepareEarly("asha", id, "k1", wav, AbortSignal.abort());
+    // Nothing is asked of Gemini once the learner has gone on speaking.
+    expect(fake.inputs).toEqual([]);
+    fake.gemini = broken;
+    await store.prepareEarly("asha", id, "k2", wav, new AbortController().signal);
+    fake.gemini = teacher as typeof fake.gemini;
+    for (const [i, key] of ["k1", "k2", "k3"].entries()) {
+      expect((await store.answerInTalk("asha", id, wav, key))!.turns[1].text).toBe(LINE.reply);
+      expect((await store.readTalk("asha", id))!.turns).toHaveLength(3 + i * 2);
+    }
   });
   it("says goodbye after the last answer", async () => {
     const id = await start();
@@ -280,7 +306,10 @@ describe("knowing when the learner has finished", () => {
   } as unknown as AnalyserNode;
   const listen = () => {
     const events: string[] = [];
-    const stop = watchForSilence(analyser, { onDone: () => events.push("done"), onStuck: () => events.push("stuck") });
+    const stop = watchForSilence(analyser, {
+      onDone: () => events.push("done"), onStuck: () => events.push("stuck"),
+      onPause: () => events.push("pause"), onResume: () => events.push("resume"),
+    });
     return { events, stop };
   };
   const hear = (value: number, ms: number) => {
@@ -299,13 +328,32 @@ describe("knowing when the learner has finished", () => {
     hear(0.1, 1000);
     hear(0.002, 2500);
     hear(0.1, 1000);
-    expect(events).toEqual([]);
+    expect(events).toEqual(["pause", "resume"]);
     hear(0.002, 2900);
-    expect(events).toEqual([]);
+    expect(events).toEqual(["pause", "resume", "pause"]);
     hear(0.002, 200);
-    expect(events).toEqual(["done"]);
+    expect(events).toEqual(["pause", "resume", "pause", "done"]);
     hear(0.002, 9000);
-    expect(events).toEqual(["done"]);
+    expect(events).toHaveLength(4);
+  });
+  it("drops the early reply for softly spoken words, but not for a click", () => {
+    const { events } = listen();
+    hear(0.002, 500);
+    hear(0.1, 1000);
+    hear(0.002, 1200);
+    hear(0.007, 100);
+    hear(0.002, 300);
+    expect(events).toEqual(["pause"]);
+    hear(0.007, 300);
+    expect(events).toEqual(["pause", "resume"]);
+  });
+  it("prepares only a few replies for one answer", () => {
+    const { events } = listen();
+    for (let i = 0; i < 7; i++) {
+      hear(0.1, 500);
+      hear(0.002, 1500);
+    }
+    expect(events.filter((e) => e === "pause")).toHaveLength(4);
   });
   it("offers help once when nothing is said, and never ends the turn", () => {
     const { events } = listen();

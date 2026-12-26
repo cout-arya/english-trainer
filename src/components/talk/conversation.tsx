@@ -11,8 +11,8 @@ import { check } from "../request";
 import { watchForSilence } from "./listen";
 import { checkSoundsLater } from "./sound-checks";
 
-/** The partner's next line. `voice` is its audio when it came with the reply. */
-type Next = { turn: TalkTurn; voice?: string | null };
+/** The partner's next line. */
+type Next = { turn: TalkTurn };
 
 type Phase = "ready" | "partner" | "listening" | "sending";
 
@@ -63,9 +63,9 @@ export function Conversation({
       setError(null);
       try {
         const response = await check(
-          fetch(`/api/talk/${id}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: speech.file }),
+          fetch(`/api/talk/${id}${speech.early ? `?early=${speech.early}` : ""}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: speech.file }),
         );
-        const result = (await response.json()) as { turns: TalkTurn[]; last: boolean; voice: string | null };
+        const result = (await response.json()) as { turns: TalkTurn[]; last: boolean };
         // Both are for the report, and neither holds up the talk.
         const [said] = result.turns;
         void keepAnswer(said.id, speech.file);
@@ -74,7 +74,7 @@ export function Conversation({
         setTurns((before) => [...before, ...result.turns]);
         setRecording(null);
         setHelp(false);
-        return { next: { turn: result.turns[1], voice: result.voice }, last: result.last };
+        return { next: { turn: result.turns[1] }, last: result.last };
       } catch (problem) {
         if (mine !== step.current) return null;
         setPhase("ready");
@@ -91,21 +91,47 @@ export function Conversation({
     setError(null);
     setRecording(null);
     let unwatch = () => {};
+    let early: { key: string; drop: AbortController } | null = null;
+    const dropEarly = () => {
+      early?.drop.abort();
+      early = null;
+    };
     try {
       const { analyser } = await openMicrophone();
       if (mine !== step.current) return null;
       setPhase("listening");
       const control = new AbortController();
       stop.current = control;
-      unwatch = watchForSilence(analyser, {
-        onDone: () => autoNow.current && control.abort(),
-        onStuck: () => setHelp(true),
+      const recorded = await recordSpeech(TURN_MS, control.signal, (soFar) => {
+        unwatch = watchForSilence(analyser, {
+          onDone: () => autoNow.current && control.abort(),
+          onStuck: () => setHelp(true),
+          // The reply is prepared during the pause, and dropped if more is said.
+          onPause: () => {
+            const { key, drop } = (early = { key: crypto.randomUUID(), drop: new AbortController() });
+            soFar()
+              .then((body) =>
+                fetch(`/api/talk/${id}/early/${key}`, {
+                  method: "POST",
+                  headers: { "content-type": "application/octet-stream" },
+                  body,
+                  signal: drop.signal,
+                }),
+              )
+              .catch(() => {});
+          },
+          onResume: dropEarly,
+        });
       });
-      const speech = await recordSpeech(TURN_MS, control.signal);
-      if (mine !== step.current) return null;
+      if (mine !== step.current) {
+        dropEarly();
+        return null;
+      }
+      const speech = { ...recorded, early: (early as { key: string } | null)?.key };
       setRecording(speech);
       return speech;
     } catch (problem) {
+      dropEarly();
       if (mine !== step.current) return null;
       setPhase("ready");
       setError(problem instanceof RecorderError ? problem.message : "Recording failed. Reload the page and try again.");
@@ -113,15 +139,15 @@ export function Conversation({
     } finally {
       unwatch();
     }
-  }, []);
+  }, [id]);
 
   /** Plays the partner's line. Resolves `true` when it was heard to the end. */
-  const play = useCallback(({ turn, voice }: Next): Promise<boolean> => {
+  const play = useCallback(({ turn }: Next): Promise<boolean> => {
     const mine = ++step.current;
     player.current?.pause();
     setPhase("partner");
     return new Promise((resolve) => {
-      const audio = new Audio(voice ? `data:audio/mpeg;base64,${voice}` : `/api/voice/turn/${turn.id}`);
+      const audio = new Audio(`/api/voice/turn/${turn.id}`);
       player.current = audio;
       const finish = (heard: boolean) => {
         const current = mine === step.current;

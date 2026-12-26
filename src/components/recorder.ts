@@ -84,28 +84,54 @@ async function toWav(audio: AudioBuffer): Promise<ArrayBuffer> {
 }
 
 /** `file` is small and quick to send. `wav` makes the larger format when needed. */
-export type Speech = { file: Blob; wav: () => Promise<ArrayBuffer> };
+export type Speech = {
+  file: Blob;
+  wav: () => Promise<ArrayBuffer>;
+  /** Names a reply that is already being prepared for exactly this answer. */
+  early?: string;
+};
 
 /**
  * Records speech for a transcript. The file is about ten times smaller than a
  * WAV, so it uploads quickly, and the words come out the same.
  */
-export async function recordSpeech(maxMs: number, stop?: AbortSignal): Promise<Speech> {
-  const { file, audio } = await record(maxMs, stop, 32_000);
+export async function recordSpeech(
+  maxMs: number,
+  stop?: AbortSignal,
+  /** Gets a function that returns the recording so far. */
+  onStart?: (soFar: () => Promise<Blob>) => void,
+): Promise<Speech> {
+  const { file, audio } = await record(maxMs, stop, 32_000, onStart);
   return { file, wav: () => toWav(audio) };
 }
 
-async function record(maxMs: number, stop: AbortSignal | undefined, audioBitsPerSecond: number) {
+async function record(
+  maxMs: number,
+  stop: AbortSignal | undefined,
+  audioBitsPerSecond: number,
+  onStart?: (soFar: () => Promise<Blob>) => void,
+) {
   const { stream, context } = await openMicrophone();
   const recorder = new MediaRecorder(stream, { audioBitsPerSecond });
   const chunks: Blob[] = [];
   const done = new Promise<void>((resolve, reject) => {
-    recorder.ondataavailable = (event) => chunks.push(event.data);
+    recorder.addEventListener("dataavailable", (event) => chunks.push(event.data));
     recorder.onstop = () => resolve();
     recorder.onerror = () =>
       reject(new RecorderError("Recording stopped early. Try again."));
   });
   recorder.start();
+  onStart?.(
+    () =>
+      new Promise((resolve) => {
+        recorder.addEventListener(
+          "dataavailable",
+          () => resolve(new Blob(chunks, { type: recorder.mimeType })),
+          { once: true },
+        );
+        recorder.requestData();
+      }),
+  );
   const finish = () => {
     if (recorder.state !== "inactive") recorder.stop();
   };
