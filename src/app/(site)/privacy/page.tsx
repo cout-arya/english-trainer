@@ -29,16 +29,16 @@ export default function Privacy() {
             asks Deepgram not to use it for training.
           </p>
           <p>
-            Your recordings from talks and tests stay in the browser you used, so
+            Your recordings from talks, interviews and tests stay in the browser you used, so
             you can hear yourself in a report. Clearing browser data deletes them.
           </p>
         </Section>
-        <Section title="Your talks">
+        <Section title="Your talks and interviews">
           <p>
-            Your speaking partner is an AI, not a person. What you say is sent as
-            text to Google Gemini, which writes the replies, your report and your
-            mentor&rsquo;s lesson. Do
-            not share passwords, bank details or other people&rsquo;s private
+            Your speaking partner and your interviewers are AI, not people. What
+            you say is sent as text to Google Gemini, which writes the replies,
+            your report and your mentor&rsquo;s lesson. In an interview, your
+            resume text, target job and stories are sent too. Do not share passwords, bank details or other people&rsquo;s private
             matters.
           </p>
           <p>
@@ -52,7 +52,8 @@ export default function Privacy() {
             <li>When you signed in, with the IP address and browser used</li>
             <li>Your practice days, scores and review dates</li>
             <li>Your goal, resume text, job description and questions</li>
-            <li>Transcripts of your talks and answers, with counts of pauses and fillers</li>
+            <li>Transcripts of your talks, interviews and answers, with counts of pauses and fillers</li>
+            <li>The stories you save</li>
             <li>Your reports, with your mistakes and lessons, and what your partner remembers</li>
           </ul>
           <p>

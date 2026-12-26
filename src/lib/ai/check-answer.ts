@@ -14,6 +14,7 @@ export async function coversQuestion(question: string, answer: string): Promise<
     rules: RULES,
     input: `QUESTION\n${question}\n\nANSWER\n${answer}`,
     schema: z.object({ covered: z.boolean() }),
+    light: true,
   });
   return covered;
 }

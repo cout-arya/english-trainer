@@ -15,8 +15,8 @@ export default function Page({ searchParams }: PageProps<"/reports">) {
     <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-10 sm:px-8">
       <h1 className="font-display text-5xl font-semibold">Reports</h1>
       <p className="mt-4 max-w-[60ch] text-lg">
-        Every talk is kept here with its full report. Open an old one to see how
-        far you have come.
+        Every talk and interview is kept here with its full report. Open an old
+        one to see how far you have come.
       </p>
       <Suspense fallback={<p className="mt-6 text-lg">Opening your reports.</p>}>
         <Reports searchParams={searchParams} />
@@ -36,7 +36,7 @@ async function Reports({ searchParams }: Pick<PageProps<"/reports">, "searchPara
   if (!talks.length) {
     return (
       <div className="mt-8 text-lg">
-        <p>{page > 1 ? "There are no older talks." : "You have no reports yet. Have a talk to get your first one."}</p>
+        <p>{page > 1 ? "There are no older reports." : "You have no reports yet. Have a talk to get your first one."}</p>
         <Link href={page > 1 ? "/reports" : "/talk"} className="btn mt-6 inline-flex items-center bg-ink">
           {page > 1 ? "Back to the newest" : "Start talking"}
         </Link>
@@ -47,8 +47,8 @@ async function Reports({ searchParams }: Pick<PageProps<"/reports">, "searchPara
     <div className="mt-8 max-w-4xl">
       <TalkList talks={talks} />
       <nav aria-label="Pages" className="mt-6 flex gap-3">
-        {page > 1 && <Link href={`/reports?page=${page - 1}`} className="btn-quiet inline-flex items-center">Newer talks</Link>}
-        {found.length > PER_PAGE && <Link href={`/reports?page=${page + 1}`} className="btn-quiet inline-flex items-center">Older talks</Link>}
+        {page > 1 && <Link href={`/reports?page=${page - 1}`} className="btn-quiet inline-flex items-center">Newer reports</Link>}
+        {found.length > PER_PAGE && <Link href={`/reports?page=${page + 1}`} className="btn-quiet inline-flex items-center">Older reports</Link>}
       </nav>
     </div>
   );

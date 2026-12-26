@@ -4,12 +4,11 @@ import { Suspense } from "react";
 import { forgetEverything } from "@/app/talk-actions";
 import { NeedsAccount } from "@/components/account/needs-account";
 import { SubmitButton } from "@/components/account/submit-button";
+import { MissingKeys } from "@/components/missing-keys";
 import { TalkList } from "@/components/talk/talk-list";
 import { TopicPicker } from "@/components/talk/topic-picker";
 import { requireUser } from "@/lib/accounts/user";
-import { geminiConnected } from "@/lib/ai/gemini";
-import { azureConnected } from "@/lib/speech/azure";
-import { deepgramConnected } from "@/lib/speech/deepgram";
+import { missingServices } from "@/lib/connected";
 import { pastTalks, readMemories } from "@/lib/talk/store";
 
 export const metadata: Metadata = {
@@ -35,21 +34,12 @@ export default function Page() {
 async function Talk() {
   const user = await requireUser();
   if (!user) return <NeedsAccount />;
-  const missing = [
-    !deepgramConnected() && "Deepgram",
-    !geminiConnected() && "Gemini",
-    !azureConnected() && "Azure Speech",
-  ].filter((name): name is string => Boolean(name));
-  const [talks, memories] = await Promise.all([pastTalks(user.id, { take: 3 }), readMemories(user.id)]);
+  const missing = missingServices();
+  const [talks, memories] = await Promise.all([pastTalks(user.id, { take: 3, kind: "talk" }), readMemories(user.id)]);
 
   return (
     <>
-      {missing.length > 0 && (
-        <p className="mt-7 max-w-[65ch] border-l-4 border-ink pl-4">
-          <strong>Not connected yet: {new Intl.ListFormat("en").format(missing)}.</strong>{" "}
-          Add the missing keys to <code>.env.local</code>, then restart the app.
-        </p>
-      )}
+      <MissingKeys names={missing} />
       <TopicPicker disabled={missing.length > 0} />
 
       {talks.length > 0 && (

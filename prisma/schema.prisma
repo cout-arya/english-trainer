@@ -30,6 +30,8 @@ model User {
   conversations Conversation[]
   corrections   Correction[]
   memories      Memory[]
+  roundSets     RoundSet[]
+  stories       Story[]
 
   @@map("user")
 }
@@ -163,37 +165,91 @@ model Baseline {
   @@map("baseline")
 }
 
-/// One spoken answer or passage, as a transcript and numbers. Never audio.
+/// One spoken answer or passage, as a transcript and numbers. Never audio. It
+/// belongs to a baseline, a set of rounds, or an interview question tried again.
 model Attempt {
-  id         String   @id @default(cuid())
-  userId     String
-  baselineId String?
-  step       String?
-  prompt     String
-  transcript String
-  speechMs   Int
-  words      Int
-  longPauses Int
-  fillers    Int
-  repeats    Int
+  id             String   @id @default(cuid())
+  userId         String
+  baselineId     String?
+  roundsId       String?
+  /// The interview, with the number of the question that was answered again.
+  conversationId String?
+  question       Int?
+  step           String?
+  prompt         String
+  transcript     String
+  speechMs       Int
+  words          Int
+  longPauses     Int
+  fillers        Int
+  repeats        Int
   /// Whether the answer covered its question. Empty for a passage.
-  covered    Boolean?
-  createdAt  DateTime @default(now())
+  covered        Boolean?
+  /// What is better than the first answer, and what to change next.
+  review         Json?
+  createdAt      DateTime @default(now())
 
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  baseline Baseline? @relation(fields: [baselineId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  baseline     Baseline?     @relation(fields: [baselineId], references: [id], onDelete: Cascade)
+  rounds       RoundSet?     @relation(fields: [roundsId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@unique([baselineId, step])
+  @@unique([roundsId, step])
+  @@index([conversationId])
   @@index([userId])
   @@map("attempt")
 }
 
-/// One spoken talk with the AI partner. It is over once `endedAt` is set.
+/// The same answer given three times, each time in less time.
+model RoundSet {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  question  String
+  storyId   String?
+  day       String
+  /// Feedback on the last round. Empty until it is ready.
+  review    Json?
+  createdAt DateTime @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  story    Story?    @relation(fields: [storyId], references: [id], onDelete: SetNull)
+  attempts Attempt[]
+
+  @@index([userId, day])
+  @@map("round_set")
+}
+
+/// A true story the learner can tell in interviews.
+model Story {
+  id        String   @id @default(cuid())
+  userId    String
+  theme     String
+  title     String
+  situation String
+  action    String
+  result    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rounds RoundSet[]
+
+  @@index([userId])
+  @@map("story")
+}
+
+/// One spoken talk or interview with the AI. It is over once `endedAt` is set.
 model Conversation {
   id        String    @id @default(cuid())
   userId    String
+  kind      String    @default("talk") // talk or interview
+  /// The topic of a talk, or the type of an interview.
   topic     String
   partner   String
+  /// The questions planned for an interview.
+  plan      Json?
   /// The learner's own calendar day, as "YYYY-MM-DD".
   day       String
   startedAt DateTime  @default(now())
@@ -208,6 +264,7 @@ model Conversation {
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   turns       Turn[]
   corrections Correction[]
+  attempts    Attempt[]
 
   @@index([userId, day])
   @@map("conversation")
@@ -219,6 +276,8 @@ model Turn {
   conversationId String
   position       Int
   speaker        String // partner or learner
+  /// The planned interview question this belongs to, from 0.
+  question       Int?
   text           String
   /// Two ways the learner could begin an answer. Only on the partner's turns.
   starters       String[]

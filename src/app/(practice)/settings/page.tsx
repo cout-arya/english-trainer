@@ -59,8 +59,8 @@ async function Account() {
       <section aria-labelledby="delete" className="mt-12 max-w-[60ch] border-t border-line pt-8">
         <h2 id="delete" className="font-display text-2xl font-semibold">Delete my account</h2>
         <p className="mt-3 text-lg">
-          Removes your account, talks, profile, questions and progress, and the
-          recordings in this browser. You can&rsquo;t undo this.
+          Removes your account, talks, interviews, stories, profile, questions and
+          progress, and the recordings in this browser. You can&rsquo;t undo this.
         </p>
         <DeleteAccount />
       </section>

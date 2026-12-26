@@ -6,6 +6,7 @@ import { deleteQuestion, submitQuestion, type FormState } from "@/app/profile-ac
 import { ANSWER_FRAMES, QUESTION_TYPES, TYPE_NAMES, type Question, type QuestionType } from "@/lib/questions";
 import { SubmitButton } from "../account/submit-button";
 import { describe, Field } from "../form";
+import { PractiseButton } from "../interview/practise-button";
 
 const SOURCES: Record<Question["source"], string> = {
   resume: "From your resume",
@@ -64,9 +65,9 @@ export function QuestionBank({ questions, isNew }: { questions: Question[]; isNe
       <p className="mt-6 text-soft">{shown.length} questions</p>
       <ul className="mt-2 border-t border-line">
         {shown.map((question) => (
-          <li key={question.id} className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1 border-b border-line py-4">
+          <li key={question.id} className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 border-b border-line py-4">
             <p className="max-w-[60ch] grow basis-80 text-lg">{question.text}</p>
-            <p className="flex items-center gap-4 text-soft">
+            <div className="flex items-center gap-4 text-soft">
               {TYPE_NAMES[question.type]}, {SOURCES[question.source].toLowerCase()}
               {question.source !== "starter" && (
                 <button
@@ -79,7 +80,8 @@ export function QuestionBank({ questions, isNew }: { questions: Question[]; isNe
                   Delete
                 </button>
               )}
-            </p>
+              <PractiseButton question={question.id} label={question.text} />
+            </div>
           </li>
         ))}
       </ul>

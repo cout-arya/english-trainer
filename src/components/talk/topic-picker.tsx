@@ -4,6 +4,7 @@ import { useFormStatus } from "react-dom";
 import { beginTalk } from "@/app/talk-actions";
 import { toDay } from "@/lib/review";
 import { PARTNERS, TOPICS } from "@/lib/talk/topics";
+import { Choices } from "../choices";
 
 export function TopicPicker({ disabled }: { disabled: boolean }) {
   return (
@@ -14,21 +15,8 @@ export function TopicPicker({ disabled }: { disabled: boolean }) {
       }}
       className="mt-9"
     >
-      <fieldset>
-        <legend className="text-lg font-bold">Who would you like to talk to?</legend>
-        <div className="mt-3 flex flex-wrap gap-3">
-          {PARTNERS.map((partner, i) => (
-            <label
-              key={partner.id}
-              className="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-md border-2 border-soft bg-white px-4 text-lg has-checked:border-ink has-checked:bg-tint has-checked:font-bold"
-            >
-              <input type="radio" name="partner" value={partner.id} defaultChecked={i === 0} className="size-4 accent-ink" />
-              {partner.name}
-            </label>
-          ))}
-        </div>
-        <p className="mt-2 text-soft">Both are AI voices, so you can practise as often as you like.</p>
-      </fieldset>
+      <Choices name="partner" legend="Who would you like to talk to?" options={PARTNERS} />
+      <p className="mt-2 text-soft">Both are AI voices, so you can practise as often as you like.</p>
       <Topics disabled={disabled} />
     </form>
   );

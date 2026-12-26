@@ -16,8 +16,8 @@ const PARTS = [
     text: "Stuck? Ask for a way to begin your sentence. Your partner never stops you to fix a mistake.",
   },
   {
-    title: "Leave with better sentences",
-    text: "After the talk, see up to three of your own sentences said better, and hear how they sound.",
+    title: "Learn from every talk",
+    text: "Get a full report on your grammar, words, pronunciation and confidence. An AI mentor explains it aloud.",
   },
 ];
 
@@ -61,9 +61,9 @@ export default function Home() {
       <section aria-labelledby="interviews" className="mt-20 max-w-[60ch]">
         <h2 id="interviews" className="font-display text-4xl font-semibold">Then prepare for interviews</h2>
         <p className="mt-4 text-lg">
-          Get interview questions written from your own resume and the job you want.
-          A short speaking test shows where you are today, so you can see yourself
-          improve.
+          Answer an AI interviewer who asks about your own resume and follows up on
+          what you say. Choose a friendly HR manager, a strict manager or a technical
+          lead. Then see what to change first, and try the answer again.
         </p>
       </section>
     </main>

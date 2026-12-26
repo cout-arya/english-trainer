@@ -18,9 +18,18 @@ type Attempt = { model: string; after: number };
  * while the earlier ones are still thinking. The first good answer is used.
  */
 const CAREFUL: Attempt[] = [
+  // The best models answer only 20 free requests a day each, so there are three.
   { model: "gemini-3.6-flash", after: 0 },
-  { model: "gemini-3.5-flash-lite", after: 5000 },
+  { model: "gemini-3.8-flash", after: 5000 },
+  { model: "gemini-3.5-flash-lite", after: 6000 },
+  { model: "gemini-3.7-flash", after: 10_000 },
   { model: "gemini-3.1-flash-lite", after: 12_000 },
+];
+/** For simple work, so that the best models are left for the hard parts. */
+const LIGHT: Attempt[] = [
+  { model: "gemini-3.5-flash-lite", after: 0 },
+  { model: "gemini-3.1-flash-lite", after: 4000 },
+  { model: "gemini-3.5-flash-lite", after: 12_000 },
 ];
 /** For replies in a talk, where a long silence would feel wrong. */
 const QUICK: Attempt[] = [
@@ -30,6 +39,8 @@ const QUICK: Attempt[] = [
   { model: "gemini-3.5-flash-lite", after: 4500 },
 ];
 const TIMEOUT_MS = 20_000;
+/** Long reports need more time to write. */
+const PATIENT_TIMEOUT_MS = 40_000;
 
 const reply = z.object({
   steps: z.array(
@@ -45,14 +56,26 @@ type Request<T extends z.ZodType> = {
   input: string;
   schema: T;
   thinking?: "minimal" | "low" | "medium";
+  /** Waits when the free limit is reached. For reports, which nobody waits for mid-sentence. */
+  patient?: boolean;
 };
 
-class Busy extends Error {}
+/** `today` is set when the free requests of a whole day are used up. */
+class Busy extends Error {
+  constructor(readonly today: boolean) {
+    super(today ? "Gemini's daily limit" : "Gemini answered 429");
+  }
+}
+
+/** Models with no free requests left, and when to ask them again. */
+const spent = new Map<string, number>();
+const SPENT_FOR_MS = 60 * 60_000;
+const available = (model: string) => (spent.get(model) ?? 0) < Date.now();
 
 /** Asks one model once. The answer is checked against the schema. */
 async function ask<T extends z.ZodType>(
   model: string,
-  { rules, input, schema, thinking = "minimal" }: Request<T>,
+  { rules, input, schema, thinking = "minimal", patient }: Request<T>,
   answered: AbortSignal,
 ): Promise<z.infer<T>> {
   try {
@@ -72,13 +95,17 @@ async function ask<T extends z.ZodType>(
           input,
           response_format: { type: "text", mime_type: "application/json", schema: z.toJSONSchema(schema) },
         }),
-        signal: AbortSignal.any([answered, AbortSignal.timeout(TIMEOUT_MS)]),
+        signal: AbortSignal.any([answered, AbortSignal.timeout(patient ? PATIENT_TIMEOUT_MS : TIMEOUT_MS)]),
       },
     );
     if (response.status === 401 || response.status === 403) {
       throw new ServiceError("bad_key", "Gemini refused the key. Check GEMINI_API_KEY in .env.local.");
     }
-    if (response.status === 429) throw new Busy("Gemini answered 429");
+    if (response.status === 429) {
+      const today = /per day/i.test(await response.text());
+      if (today) spent.set(model, Date.now() + SPENT_FOR_MS);
+      throw new Busy(today);
+    }
     if (!response.ok) throw new Error(`Gemini answered ${response.status}`);
     const text = reply
       .parse(await response.json())
@@ -96,16 +123,36 @@ async function ask<T extends z.ZodType>(
   }
 }
 
+/** The free limit also counts requests by the minute. */
+const LIMIT_WAITS_MS = [20_000, 30_000];
+const BUSY_WAIT_MS = 3000;
+
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+type Asked<T extends z.ZodType> = Request<T> & {
+  /** For a reply that someone is waiting to hear. */
+  quick?: boolean;
+  /** For simple work. */
+  light?: boolean;
+};
 
 /**
  * Asks for an answer in the shape of `schema`. `input` can hold text written by
  * anyone, so the rules go in `rules`.
  */
-export async function askGemini<T extends z.ZodType>({
-  quick = false,
-  ...request
-}: Request<T> & { quick?: boolean }): Promise<z.infer<T>> {
+export async function askGemini<T extends z.ZodType>(request: Asked<T>): Promise<z.infer<T>> {
+  for (const wait of request.patient ? LIMIT_WAITS_MS : []) {
+    try {
+      return await askInTurn(request);
+    } catch (error) {
+      if (!(error instanceof ServiceError) || !["limit", "unavailable"].includes(error.code) || error === usedUp) throw error;
+      await pause(error.code === "limit" ? wait : BUSY_WAIT_MS);
+    }
+  }
+  return askInTurn(request);
+}
+
+async function askInTurn<T extends z.ZodType>({ quick, light, ...request }: Asked<T>): Promise<z.infer<T>> {
   if (!geminiConnected()) {
     throw new ServiceError(
       "not_connected",
@@ -114,7 +161,9 @@ export async function askGemini<T extends z.ZodType>({
   }
   const done = new AbortController();
   const tries: Promise<z.infer<T>>[] = [];
-  for (const { model, after } of quick ? QUICK : CAREFUL) {
+  const order = (quick ? QUICK : light ? LIGHT : CAREFUL).filter(({ model }) => available(model));
+  if (!order.length) throw usedUp;
+  for (const { model, after } of order) {
     // Waits its turn, or starts at once when every earlier try has failed.
     const ready = tries.length ? Promise.race([pause(after), Promise.any(tries).catch(() => {})]) : Promise.resolve();
     const attempt = ready.then(() => {
@@ -132,10 +181,13 @@ export async function askGemini<T extends z.ZodType>({
   }
 }
 
+const usedUp = new ServiceError("limit", "Today's free Gemini requests are used up. Try again tomorrow. Everything you said is saved.");
+
 /** Turns what went wrong into one message for the learner. */
 function explain(problems: unknown[]): ServiceError {
   const known = problems.find((p) => p instanceof ServiceError);
   if (known) return known;
+  if (problems.length && problems.every((p) => p instanceof Busy && p.today)) return usedUp;
   return problems.some((p) => p instanceof Busy)
     ? new ServiceError("limit", "The free Gemini limit was reached. Wait a minute and try again.")
     : new ServiceError("unavailable", "Gemini did not give a usable answer. Try again in a moment.");
@@ -151,7 +203,7 @@ export async function askBoth<T extends z.ZodType>(request: Request<T>): Promise
   if (!geminiConnected()) return [await askGemini(request)];
   const done = new AbortController();
   const answers: z.infer<T>[] = [];
-  const tries = PAIR.map((model) => ask(model, request, done.signal).then((answer) => void answers.push(answer)));
+  const tries = PAIR.filter(available).map((model) => ask(model, request, done.signal).then((answer) => void answers.push(answer)));
   try {
     await Promise.any(tries);
   } catch (problem) {

@@ -5,11 +5,19 @@ everyday life first, then get ready for job interviews.
 
 - **Talk** (`/talk`): a spoken conversation with an AI partner about simple
   topics, with help when you are stuck.
-- **Reports** (`/reports`): every talk is kept with a full report. It marks each
+- **Interviews** (`/interview`): a spoken interview with an AI interviewer who
+  follows up on your answers. There are three styles: friendly HR, strict manager
+  and technical lead. The report shows what to change first, and you can try any
+  answer again.
+- **Three rounds** (`/rounds`): the same answer in 2 minutes, 90 seconds and 60
+  seconds, to speak with fewer pauses.
+- **My stories** (`/stories`): tell a true story aloud and the app puts it in
+  order: situation, action, result.
+- **Reports** (`/reports`): every talk and interview is kept with a full report. It marks each
   mistake in grammar, vocabulary and pronunciation, measures fluency and
   confidence, and has an AI mentor who explains it aloud like a lesson.
-- **Questions** (`/questions`): 60 interview questions, plus questions written
-  from your resume and target job.
+- **Questions** (`/questions`, under Interviews): 60 interview questions, plus
+  questions written from your resume and target job.
 - **Baseline test** (`/baseline`): four short recordings that give five starting
   numbers to improve on.
 - **Profile** (`/profile`, `/welcome`): your goal, resume and job description.
@@ -95,6 +103,25 @@ After an update that changes the database, run `npm run db:setup` again.
 
 Headphones help, because the microphone cannot then hear your partner.
 
+## Practise an interview
+
+1. Add your goal and resume in **Profile**, and create your questions.
+2. Open **Interviews**, choose an interviewer, a type and a length.
+3. Answer aloud. Your answer ends when you stop for 4 seconds, or when you press
+   **I'm done**. You can say "Sorry, could you repeat that?"
+4. In the report, read what to change first, then press **Try this answer again**.
+
+Better answers use only facts from your answers, resume and stories. A "…" marks a
+place where you should add your own fact. Always check that an answer is true
+before you use it.
+
+## Free limits
+
+- Gemini: the best models answer about 20 requests a day each. After that the app
+  uses lighter ones, so reports can be a little less careful.
+- Azure: 5 hours of pronunciation checks a month. In interviews, only the first
+  answer to each question is checked.
+
 ## S and SH practice (optional)
 
 Open it from **Settings**. A day has 8 short drills. A missed phrase returns the
@@ -120,8 +147,9 @@ Azure passes when it is correct at least 85% of the time and marks no more than
   progress. Google's access keys are not stored.
 - Your resume is saved without your name, email, phone, links and address, as far
   as the app can find them. Check the saved text.
-- Your talks, saved resume and answer transcripts are sent to Google Gemini as text. On its
-  free plan, Google may use them to improve its products.
+- Your talks, interviews, stories, saved resume and answer transcripts are sent to
+  Google Gemini as text. On its free plan, Google may use them to improve its
+  products.
 - What you say is sent to Deepgram, with its training option switched off.
   Azure checks your pronunciation. Recordings stay in your browser.
 - **Settings > Delete my account** removes all of it.
@@ -158,6 +186,10 @@ Azure passes when it is correct at least 85% of the time and marks no more than
 | `src/lib/ai/report.ts`, `src/lib/talk/report.ts` | Finds and marks mistakes, and works out levels |
 | `src/lib/ai/lesson.ts` | The mentor's lesson |
 | `src/components/talk` | The conversation screen and report |
+| `src/lib/interview/plan.ts` | Interviewers, question planning and the rules for follow-ups |
+| `src/lib/interview/store.ts` | Saves interviews, new tries and rounds |
+| `src/lib/ai/interview.ts`, `src/lib/ai/review-answers.ts` | The interviewer, and feedback with a fact check |
+| `src/components/interview` | The interview room, rounds and stories |
 | `src/lib/baseline.ts`, `src/lib/baseline-store.ts` | Baseline steps, measures and saving |
 | `src/lib/ai` | Gemini requests, with every reply checked |
 | `src/lib/contacts.ts` | Removes contact details from a resume |

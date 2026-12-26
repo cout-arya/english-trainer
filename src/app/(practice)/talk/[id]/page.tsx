@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { NeedsAccount } from "@/components/account/needs-account";
 import { Conversation } from "@/components/talk/conversation";
@@ -25,6 +25,7 @@ async function Talk({ params }: Pick<PageProps<"/talk/[id]">, "params">) {
   if (!user) return <NeedsAccount />;
   const talk = await readTalk(user.id, id);
   if (!talk) notFound();
+  if (talk.plan) redirect(`/interview/${id}`);
   return talk.ended ? (
     <Report talk={talk} canReport={enoughToReport(talk.turns)} />
   ) : (

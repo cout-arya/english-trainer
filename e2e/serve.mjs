@@ -40,6 +40,31 @@ createServer(async (request, response) => {
   const { properties } = JSON.parse(body).response_format.schema;
   const answer = properties.starters
     ? { reply: "That sounds useful. Who did you build it for?", starters: ["I built it for", "It was for..."] }
+    : properties.reaction
+    ? { next: "follow_up", reaction: "I see.", question: "What was the result?" }
+    : properties.fixes
+    ? {
+        fixes: [
+          { question: 1, title: "Say what changed", quote: "I built the payment screen", why: "The interviewer wants to know why it mattered.", instead: "People could pay in the app. In the end, …" },
+          { question: 1, title: "This must never be shown", quote: "words nobody said", why: "x", instead: "x" },
+        ],
+        strengths: ["You said what you built."],
+      }
+    : properties.answers
+    ? {
+        answers: [...body.matchAll(/QUESTION (\d+) \(/g)].map(([, n]) => ({
+          question: Number(n), covered: "partly", note: "Say what happened in the end.", stronger: "I built the payment screen for a shopping app. In the end, …",
+        })),
+      }
+    : properties.invented
+    ? { invented: [] }
+    : properties.better
+    ? { covered: "fully", better: ["You named the app."], next: "Add the result." }
+    : properties.missing
+    ? {
+        title: "The payment screen", situation: "Our shopping app had no way to pay.", action: "I built the payment screen.", result: "",
+        missing: "What changed after that?",
+      }
     : properties.mistakes
     ? {
         mistakes: body.includes("ALREADY FOUND")
@@ -95,7 +120,7 @@ const servers = [
     BETTER_AUTH_SECRET: "a-secret-used-only-by-these-tests-0123456789",
     BETTER_AUTH_URL: "http://localhost:3101",
     GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret",
-    ALLOWED_EMAILS: "asha@example.com,ravi@example.com,meera@example.com,kabir@example.com,noor@example.com,tara@example.com,ishan@example.com,owner@example.com,visitor@example.com",
+    ALLOWED_EMAILS: "asha@example.com,leela@example.com,arun@example.com,zoya@example.com,ravi@example.com,meera@example.com,kabir@example.com,noor@example.com,tara@example.com,ishan@example.com,owner@example.com,visitor@example.com",
   }],
 ].map(([port, env]) => {
   const args = [next, "start", "-p", String(port)];

@@ -17,6 +17,7 @@ const STUCK_MS = 7000;
 export function watchForSilence(
   analyser: AnalyserNode,
   { onDone, onStuck, onPause, onResume }: Record<"onDone" | "onStuck" | "onPause" | "onResume", () => void>,
+  silenceMs = SILENCE_MS,
 ): () => void {
   const samples = new Float32Array(analyser.fftSize);
   // The quietest level so far stands for the noise of the room.
@@ -56,7 +57,7 @@ export function watchForSilence(
       stuck = true;
       onStuck();
     }
-    if (hasSpoken && silentMs >= SILENCE_MS) {
+    if (hasSpoken && silentMs >= silenceMs) {
       clearInterval(timer);
       onDone();
     }

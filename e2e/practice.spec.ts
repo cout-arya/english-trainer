@@ -117,9 +117,11 @@ test("a failed step keeps the recording and can be sent again", async ({ page, c
 });
 
 test("the new pages and route need sign-in", async ({ page, request }) => {
-  for (const path of ["/start", "/talk", "/reports", "/welcome", "/profile", "/questions", "/baseline"]) {
+  for (const path of ["/start", "/talk", "/interview", "/rounds", "/stories", "/reports", "/welcome", "/profile", "/questions", "/baseline"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/sign-in$/);
   }
-  expect((await request.post("/api/baseline/passage", { data: "x" })).status()).toBe(401);
+  for (const route of ["baseline/passage", "stories", "rounds/x/1", "rounds/x/review", "talk/x/retry/0"]) {
+    expect((await request.post(`/api/${route}`, { data: "x" })).status(), route).toBe(401);
+  }
 });

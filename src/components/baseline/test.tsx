@@ -6,6 +6,8 @@ import { beginBaseline } from "@/app/profile-actions";
 import { ANSWER_S, BASELINE_STEPS, STEP_MS, THINKING_S, type BaselineStep } from "@/lib/baseline";
 import { toDay } from "@/lib/review";
 import { SubmitButton } from "../account/submit-button";
+import { clock } from "../clock";
+import { Keywords } from "../keywords";
 import { closeMicrophone, openMicrophone, recordSpeech, RecorderError } from "../recorder";
 import { check } from "../request";
 import { keepAnswer } from "./answer-store";
@@ -16,8 +18,6 @@ const TITLES: Record<BaselineStep["kind"], string> = {
   passage: "Read this aloud at a comfortable speed.",
   answer: "Answer this question in your own words.",
 };
-
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 export function BaselineTest({ done: saved }: { done: string[] }) {
   const router = useRouter();
@@ -166,19 +166,5 @@ export function BaselineTest({ done: saved }: { done: string[] }) {
         </form>
       )}
     </section>
-  );
-}
-
-/** Notes to look at while speaking. They are never sent or saved. */
-function Keywords({ disabled }: { disabled: boolean }) {
-  return (
-    <fieldset disabled={disabled} className="mt-7 max-w-2xl">
-      <legend className="font-bold">Three keywords to remember</legend>
-      <div className="mt-2 grid gap-3 sm:grid-cols-3">
-        {[1, 2, 3].map((n) => (
-          <input key={n} aria-label={`Keyword ${n}`} autoComplete="off" maxLength={40} className="field" />
-        ))}
-      </div>
-    </fieldset>
   );
 }

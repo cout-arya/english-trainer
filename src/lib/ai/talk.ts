@@ -1,9 +1,10 @@
 import "server-only";
 import { z } from "zod";
-import type { Partner, TalkTurn, Topic } from "@/lib/talk/topics";
+import type { Partner, TalkTurn, Topic as FullTopic } from "@/lib/talk/topics";
 import { askGemini } from "./gemini";
 
 type Line = Pick<TalkTurn, "speaker" | "text">;
+type Topic = Pick<FullTopic, "name" | "hint">;
 
 const script = (partner: Partner, lines: Line[]) =>
   lines.map((l) => `${l.speaker === "partner" ? partner.name.toUpperCase() : "LEARNER"}: ${l.text}`).join("\n");

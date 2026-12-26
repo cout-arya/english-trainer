@@ -4,7 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
-type Props = { href: string; children: ReactNode };
+type Props = {
+  href: string;
+  /** Other pages in the same section. */
+  also?: string[];
+  children: ReactNode;
+};
 
 /** A menu link that marks the page it belongs to. */
 export function NavLink(props: Props) {
@@ -18,7 +23,7 @@ export function NavLink(props: Props) {
 
 function MarkedLink(props: Props) {
   const path = usePathname();
-  return <MenuLink {...props} here={path === props.href || path.startsWith(`${props.href}/`)} />;
+  return <MenuLink {...props} here={[props.href, ...(props.also ?? [])].some((page) => path === page || path.startsWith(`${page}/`))} />;
 }
 
 const MenuLink = ({ href, here, children }: Props & { here: boolean }) => (

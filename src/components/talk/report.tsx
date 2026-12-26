@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MENTOR } from "@/lib/ai/lesson";
+import type { Retry } from "@/lib/interview/store";
 import { confidenceChecks, markMistakes, readAreas, type Area, type Mistake } from "@/lib/talk/report";
 import { showDay, showLength } from "@/lib/talk/show";
 import { weakWords } from "@/lib/talk/sounds";
-import type { StoredTurn, Talk } from "@/lib/talk/store";
+import { mainAnswers, type StoredTurn, type Talk } from "@/lib/talk/store";
+import { Fixes, QuestionReviews } from "../interview/report-parts";
 import { HearButton, HearMyself } from "./hear-button";
 import { Mentor } from "./mentor";
 import { ReportMaker } from "./report-maker";
@@ -12,27 +14,44 @@ import { ReportMaker } from "./report-maker";
 /** Mistakes are numbered once, so the talk and the lists point at each other. */
 type Numbered = Mistake & { number: number };
 
-export function Report({ talk, canReport }: { talk: Talk; canReport: boolean }) {
+export function Report({ talk, canReport, retries = [] }: { talk: Talk; canReport: boolean; retries?: Retry[] }) {
   const spoken = talk.turns.filter((t) => t.speaker === "learner");
   const total = spoken.reduce((sum, t) => sum + t.speechMs, 0);
   const mistakes: Numbered[] = talk.report ? talk.mistakes.map((m, i) => ({ ...m, number: i + 1 })) : [];
-  const areas = readAreas(spoken, mistakes);
+  const review = talk.report?.interview;
+  const main = talk.plan ? mainAnswers(talk) : undefined;
+  const areas = readAreas(
+    spoken,
+    mistakes,
+    review && main && { main, covered: Object.values(review.answers).map((a) => a.covered) },
+  );
+  const kind = talk.plan ? "interview" : "talk";
 
   return (
     <article>
-      <p className="text-soft">{talk.topic.name}, {showDay(talk.day)}</p>
+      <p className="text-soft">{talk.topic.name}{talk.plan && ` with ${talk.partner.name}`}, {showDay(talk.day)}</p>
       <h1 className="mt-1 font-display text-5xl font-semibold">You spoke for {showLength(total)}</h1>
       {talk.report && talk.praise && <p className="mt-5 max-w-[60ch] text-xl">{talk.praise}</p>}
 
       {canReport ? (
-        <ReportMaker id={talk.id} hasReport={Boolean(talk.report)} hasLesson={Boolean(talk.lesson)} />
+        <ReportMaker id={talk.id} kind={kind} hasReport={Boolean(talk.report)} hasLesson={Boolean(talk.lesson)} />
       ) : (
         <p className="mt-8 max-w-[60ch] text-lg">
-          This talk was short, so there is no report. Say a few more sentences next time to get one.
+          This {kind} was short, so there is no report. Say a few more sentences next time to get one.
         </p>
       )}
 
       {talk.lesson && <Mentor id={talk.id} name={MENTOR.name} parts={talk.lesson.parts} />}
+
+      {review && review.fixes.length > 0 && (
+        <Section
+          id="fixes"
+          title={review.fixes.length === 1 ? "Change this first" : `${review.fixes.length === 2 ? "Two" : "Three"} things to change first`}
+          intro="This is what would make the biggest difference to an interviewer."
+        >
+          <Fixes talk={talk} fixes={review.fixes} />
+        </Section>
+      )}
 
       {talk.report && (
         <Section id="areas" title="How you did">
@@ -48,9 +67,19 @@ export function Report({ talk, canReport }: { talk: Talk; canReport: boolean }) 
         </Section>
       )}
 
+      {review && (
+        <Section
+          id="answers"
+          title="Your answers"
+          intro="Read the advice, then try the answer again. Your new try is compared with the first one."
+        >
+          <QuestionReviews talk={talk} review={review} retries={retries} />
+        </Section>
+      )}
+
       <Section
         id="conversation"
-        title="Your whole conversation"
+        title={`Your whole ${talk.plan ? "interview" : "conversation"}`}
         intro={mistakes.length ? "Each marked part has a number. Find the same number below to see how to fix it." : undefined}
       >
         <ol className="mt-6 grid gap-7">
@@ -67,11 +96,11 @@ export function Report({ talk, canReport }: { talk: Talk; canReport: boolean }) 
       {talk.report && (
         <>
           <Section id="grammar" title={`Grammar and sentences${level(areas, "grammar")}`}>
-            <MistakeGroups mistakes={mistakes.filter((m) => m.kind !== "vocabulary")} none="No grammar mistakes were found in this talk." />
+            <MistakeGroups mistakes={mistakes.filter((m) => m.kind !== "vocabulary")} none={`No grammar mistakes were found in this ${kind}.`} />
           </Section>
 
           <Section id="vocabulary" title={`Vocabulary${level(areas, "vocabulary")}`}>
-            <MistakeGroups mistakes={mistakes.filter((m) => m.kind === "vocabulary")} none="No wrong words were found in this talk." />
+            <MistakeGroups mistakes={mistakes.filter((m) => m.kind === "vocabulary")} none={`No wrong words were found in this ${kind}.`} />
             {talk.report.swaps.length > 0 && (
               <>
                 <h3 className="mt-8 text-xl font-bold">Words you used many times</h3>
@@ -94,7 +123,7 @@ export function Report({ talk, canReport }: { talk: Talk; canReport: boolean }) 
             intro="Listeners hear confidence in these four things. They are counted from your recording."
           >
             <ul className="mt-4 border-t border-line">
-              {confidenceChecks(spoken).map((item) => (
+              {confidenceChecks(spoken, main).map((item) => (
                 <li key={item.name} className="grid gap-x-6 gap-y-1 border-b border-line py-4 text-lg sm:grid-cols-[17rem_1fr_1fr]">
                   <span>{item.name}</span>
                   <strong>{item.said}</strong>
@@ -107,7 +136,7 @@ export function Report({ talk, canReport }: { talk: Talk; canReport: boolean }) 
       )}
 
       <div className="mt-16 flex flex-wrap gap-3">
-        <Link href="/talk" className="btn inline-flex items-center bg-ink">Talk again</Link>
+        <Link href={`/${kind}`} className="btn inline-flex items-center bg-ink">{talk.plan ? "New interview" : "Talk again"}</Link>
         <Link href="/reports" className="btn-quiet inline-flex items-center">All my reports</Link>
       </div>
     </article>
@@ -187,8 +216,8 @@ function Pronunciation({ talk, spoken }: { talk: Talk; spoken: StoredTurn[] }) {
   if (!spoken.some((t) => t.sounds)) {
     return (
       <p className="mt-4 max-w-[62ch] text-lg">
-        Pronunciation was not checked for this talk. It needs your recording, and
-        recordings are not kept. Your next talk will be checked while you speak.
+        Pronunciation was not checked this time. It needs your recording, and
+        recordings are not kept. Next time it is checked while you speak.
       </p>
     );
   }
@@ -197,6 +226,7 @@ function Pronunciation({ talk, spoken }: { talk: Talk; spoken: StoredTurn[] }) {
       <p className="mt-2 max-w-[62ch] text-soft">
         Your words are compared with Indian English, so your accent is not marked
         as a mistake. The check can be wrong, so listen and compare for yourself.
+        {talk.plan && " Only your first answer to each question is checked."}
       </p>
       {weak.length === 0 ? (
         <p className="mt-4 text-lg">Every word that was checked was clear.</p>

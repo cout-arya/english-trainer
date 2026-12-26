@@ -207,7 +207,11 @@ describe("after a talk", () => {
   it("can carry on after a failure", async () => {
     const { id } = await talkOnce();
     fake.gemini = broken;
+    // A report waits a few seconds and tries again. The test does not wait.
+    const wait = setTimeout;
+    const quick = vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms = 0) => wait(run, Math.min(ms, 20))) as typeof setTimeout);
     await expect(store.makeReport("asha", id)).rejects.toThrow("Gemini");
+    quick.mockRestore();
     expect(await store.readTalk("asha", id)).toMatchObject({ ended: true, report: null, mistakes: [] });
     fake.gemini = teacher as typeof fake.gemini;
     expect(await store.makeReport("asha", id)).toBe(true);
@@ -278,7 +282,7 @@ describe("the report", () => {
     const grammar = Array.from({ length: 5 }, () => ({ kind: "grammar" as const }));
     const areas = readAreas([answer({ words: 100, speechMs: 45_000, sounds: { score: 90, checked: 50, weak: [{ word: "sauce", score: 20 }] } })], [...grammar, { kind: "vocabulary" }]);
     expect(areas.map((a) => a.level)).toEqual(["Getting there", "Strong", "Getting there", "Strong"]);
-    expect(readAreas([answer()], []).find((a) => a.id === "pronunciation")).toMatchObject({ level: null, detail: "Not checked for this talk" });
+    expect(readAreas([answer()], []).find((a) => a.id === "pronunciation")).toMatchObject({ level: null, detail: "Not checked this time" });
   });
   it("checks confidence from pauses, fillers, speed and length", () => {
     expect(confidenceChecks([answer()]).every((c) => c.good)).toBe(true);

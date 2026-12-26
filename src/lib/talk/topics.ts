@@ -101,6 +101,8 @@ export type TalkTurn = {
   starters: string[];
   speechMs: number;
   words: number;
+  /** The planned question it belongs to. `null` in an everyday talk. */
+  question: number | null;
 };
 
 /** Longest single answer. Long answers are good practice, so this is generous. */
